@@ -7,6 +7,7 @@ import Sidebar from './components/Sidebar.vue'
 import ParameterCard from './components/ParameterCard.vue'
 import type { EngineDoc, Param } from './types'
 import { palette } from './theme'
+import { generateMr } from './mr/generator'
 
 // Naive UI needs literal colors here (it computes shades at runtime; CSS vars crash it).
 const themeOverrides = {
@@ -60,6 +61,10 @@ const fallbackDoc: EngineDoc = {
   parameters: [
     { key: 'engine_name', label: 'エンジン名', type: 'string', value: 'sample-engine', default: 'sample-engine', description: 'エンジンの識別名。', category: '基本' },
     { key: 'cylinders', label: '気筒数', type: 'number', value: 4, default: 4, description: 'シリンダー気筒数。', category: '基本' },
+    { key: 'redline', label: 'レッドライン', type: 'number', value: 8000, default: 8000, unit: 'rpm', description: 'リミッター作動回転数。', category: '基本' },
+    { key: 'bank_angle', label: 'バンク角', type: 'number', value: 90, default: 90, unit: 'deg', description: 'V型・W型のバンク間角度。', category: '基本' },
+    { key: 'firing_order', label: '点火順序', type: 'string', value: '0,2,3,1', default: '0,2,3,1', description: '例: 0,2,3,1 (ロータリーは空欄でOK)。', category: '基本' },
+    { key: 'firing_angles', label: '点火角', type: 'string', value: '', default: '', unit: 'deg', description: '点火順に0〜720未満で指定。空欄なら等間隔。', category: '基本' },
     { key: 'starter_torque', label: 'スタータートルク', type: 'number', value: 70, default: 70, unit: 'lb·ft', description: 'セルがクランクを回す力。', category: '基本' },
     { key: 'vtec_enabled', label: 'VTECを有効化', type: 'bool', value: false, default: false, description: 'true にすると高回転側カムへ切り替えます。', category: 'カム・バルブ' }
   ]
@@ -148,6 +153,21 @@ function reset() {
   status.value = 'デフォルト値に戻しました'
 }
 
+async function generateMrFile() {
+  try {
+    const mr = generateMr({ name: params.value.find((p) => p.key === 'engine_name')?.value || 'engine', parameters: params.value })
+    const base = currentFile.value || 'sample/sample.json'
+    const dir = base.includes('/') ? base.slice(0, base.lastIndexOf('/')) : '.'
+    const rawName = String(params.value.find((p) => p.key === 'engine_name')?.value || 'engine')
+    const safeName = rawName.replace(/[\\/:*?"<>|]/g, '_') || 'engine'
+    const target = `${dir}/${safeName}.mr`
+    await invoke('write_json', { path: target, content: mr })
+    status.value = `${target} を生成しました`
+  } catch (e) {
+    status.value = `.mr の生成に失敗しました: ${e instanceof Error ? e.message : String(e)}`
+  }
+}
+
 async function listFiles() {
   try {
     const listed = await invoke<string[]>('list_json_files', { dir: 'sample' })
@@ -199,6 +219,7 @@ onMounted(async () => {
         </div>
         <div class="actions">
           <NButton @click="reset">リセット</NButton>
+          <NButton class="mr-button" @click="generateMrFile">.mr 生成</NButton>
           <NButton type="primary" class="pill" @click="save">保存</NButton>
         </div>
       </footer>

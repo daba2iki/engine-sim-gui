@@ -256,6 +256,25 @@ html, body, #app {
   border-radius: var(--radius-pill) !important;
 }
 
+.mr-button {
+  border: 1px solid var(--accent) !important;
+  color: var(--accent-text) !important;
+  background: transparent !important;
+}
+
+.mr-button:hover,
+.mr-button:focus {
+  border-color: var(--accent-hover) !important;
+  color: var(--accent-text) !important;
+  background: var(--selected-bg) !important;
+}
+
+.mr-button:active {
+  border-color: var(--accent-active) !important;
+  color: var(--accent-text) !important;
+  background: var(--selected-bg) !important;
+}
+
 .n-button--primary-type {
   background-color: var(--accent) !important;
   color: var(--accent-text) !important;
