@@ -153,6 +153,16 @@ function reset() {
   status.value = 'デフォルト値に戻しました'
 }
 
+function openFiles(path: string) {
+  const file = path.trim()
+  if (!file) {
+    status.value = 'ファイルのパスを入力してください'
+    return
+  }
+  if (!files.value.includes(file)) files.value.push(file)
+  void loadFile(file)
+}
+
 async function generateMrFile() {
   try {
     const mr = generateMr({ name: params.value.find((p) => p.key === 'engine_name')?.value || 'engine', parameters: params.value })
@@ -196,6 +206,7 @@ onMounted(async () => {
           :selected-category="selectedCategory"
           @select-file="loadFile"
           @select-category="selectedCategory = $event"
+          @open-file="openFiles"
         />
 
         <main class="main">
@@ -218,7 +229,7 @@ onMounted(async () => {
           <span class="status-text">変更件数: {{ changedCount }}</span>
         </div>
         <div class="actions">
-          <NButton @click="reset">リセット</NButton>
+          <NButton class="pill" @click="reset">リセット</NButton>
           <NButton class="mr-button" @click="generateMrFile">.mr 生成</NButton>
           <NButton type="primary" class="pill" @click="save">保存</NButton>
         </div>

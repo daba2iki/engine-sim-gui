@@ -137,6 +137,52 @@ html, body, #app {
   color: var(--selected-text);
 }
 
+.sidebar-open {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.path-input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--text-primary);
+  font-size: 12px;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.path-input::placeholder {
+  color: var(--text-secondary);
+}
+
+.path-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.path-btn {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--selected-text);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.path-btn:hover {
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}
+
 .main {
   flex: 1;
   overflow-y: auto;
@@ -258,6 +304,7 @@ html, body, #app {
 
 .mr-button {
   border: 1px solid var(--accent) !important;
+  border-radius: var(--radius-pill) !important;
   color: var(--accent-text) !important;
   background: transparent !important;
 }

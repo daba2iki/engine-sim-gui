@@ -114,7 +114,7 @@ onMounted(refreshMaxState)
   border: 0;
   background: transparent;
   color: var(--text-primary);
-  border-radius: var(--radius);
+  border-radius: var(--radius-pill);
   cursor: pointer;
   padding: 0;
   transition: background-color 150ms ease, color 150ms ease;
