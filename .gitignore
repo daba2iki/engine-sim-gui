@@ -8,3 +8,4 @@ vite.log
 *.log
 boot-log.txt
 tauri-test.log
+sample/*.mr
