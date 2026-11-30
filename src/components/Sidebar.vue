@@ -12,6 +12,7 @@ const emit = defineEmits<{
   (e: 'select-file', file: string): void
   (e: 'select-category', category: string): void
   (e: 'open-file', path: string): void
+  (e: 'open-dialog'): void
 }>()
 
 const pathDraft = ref('')
@@ -37,6 +38,7 @@ function tryOpen() {
         {{ file.split('/').pop() }}
       </div>
       <div v-if="files.length === 0" class="sidebar-item">ファイルなし</div>
+      <button type="button" class="sidebar-openbtn" @click="emit('open-dialog')">… ファイルを開く</button>
       <div class="sidebar-open">
         <input
           v-model="pathDraft"

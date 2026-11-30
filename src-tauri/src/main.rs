@@ -135,6 +135,7 @@ fn list_json_files(dir: String) -> Result<Vec<String>, String> {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![read_json, write_json, list_json_files])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

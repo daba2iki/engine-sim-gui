@@ -137,6 +137,26 @@ html, body, #app {
   color: var(--selected-text);
 }
 
+.sidebar-openbtn {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--selected-text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.sidebar-openbtn:hover {
+  background: var(--selected-bg);
+  border-color: var(--accent);
+}
+
 .sidebar-open {
   display: flex;
   align-items: center;

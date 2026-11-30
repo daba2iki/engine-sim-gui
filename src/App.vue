@@ -153,7 +153,7 @@ function reset() {
   status.value = 'デフォルト値に戻しました'
 }
 
-function openFiles(path: string) {
+function openPath(path: string) {
   const file = path.trim()
   if (!file) {
     status.value = 'ファイルのパスを入力してください'
@@ -161,6 +161,25 @@ function openFiles(path: string) {
   }
   if (!files.value.includes(file)) files.value.push(file)
   void loadFile(file)
+}
+
+async function openDialog() {
+  try {
+    const { open } = await import('@tauri-apps/plugin-dialog')
+    const selected = await open({
+      title: 'エンジン設定ファイルを開く',
+      filters: [{ name: 'JSONファイル', extensions: ['json'] }],
+      multiple: true
+    })
+    if (!selected) return
+    const list: string[] = Array.isArray(selected) ? selected : [selected]
+    for (const file of list) {
+      if (!files.value.includes(file)) files.value.push(file)
+    }
+    await loadFile(list[0])
+  } catch (e) {
+    status.value = `ファイルの選択に失敗しました: ${e instanceof Error ? e.message : String(e)}`
+  }
 }
 
 async function generateMrFile() {
@@ -206,7 +225,8 @@ onMounted(async () => {
           :selected-category="selectedCategory"
           @select-file="loadFile"
           @select-category="selectedCategory = $event"
-          @open-file="openFiles"
+          @open-file="openPath"
+          @open-dialog="openDialog"
         />
 
         <main class="main">
