@@ -16,6 +16,19 @@ const sliderMax = computed(() => {
 function setValue(value: Param['value']) {
   emit('update:value', value)
 }
+
+// A parameter whose default is a whole number (cylinders, redline, RPM counts…)
+// is an integer parameter: no decimals anywhere.
+const isInteger = computed(() => {
+  const d = Number(props.param.default)
+  return Number.isFinite(d) && Number.isInteger(d)
+})
+
+const step = computed(() => (isInteger.value ? 1 : Math.max(0.01, Number(props.param.default) / 100 || 1)))
+
+function setNumber(value: number) {
+  setValue(isInteger.value ? Math.round(value) : value)
+}
 </script>
 
 <template>
@@ -41,15 +54,15 @@ function setValue(value: Param['value']) {
             :value="Number(param.value)"
             :min="0"
             :max="sliderMax"
-            :step="Math.max(0.01, Number(props.param.default) / 100 || 1)"
+            :step="step"
             class="slider"
-            @update:value="(v: number) => setValue(v)"
+            @update:value="(v: number) => setNumber(v)"
           />
           <NInputNumber
             :value="Number(param.value)"
-            :step="Math.max(0.01, Number(props.param.default) / 100 || 1)"
+            :step="step"
             class="value-input"
-            @update:value="(v: number | null) => setValue(v ?? 0)"
+            @update:value="(v: number | null) => setNumber(v ?? 0)"
           />
           <span v-if="param.unit" class="unit">{{ param.unit }}</span>
         </div>
