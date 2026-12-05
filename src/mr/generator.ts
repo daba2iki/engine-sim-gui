@@ -527,12 +527,21 @@ function applyVtec(
             intake_camshaft: intake_camshaft,
             exhaust_camshaft: exhaust_camshaft
         ),`
+  // Optional switch conditions are only emitted when the document provides
+  // them, so older files keep generating byte-identical scripts.
+  const extraConditions: string[] = []
+  if ('vtec_min_speed' in values) {
+    extraConditions.push(`            min_speed: ${fmtG(val('vtec_min_speed', 10))} * units.mph,`)
+  }
+  if ('vtec_manifold_vacuum' in values) {
+    extraConditions.push(`            manifold_vacuum: 1.0 * units.atm - ${fmtG(val('vtec_manifold_vacuum', 5))} * units.inHg,`)
+  }
   const vtec = `        valvetrain: vtec_valvetrain(
             vtec_intake_camshaft: vtec_intake_camshaft,
             vtec_exhaust_camshaft: vtec_exhaust_camshaft,
             intake_camshaft: intake_camshaft,
             exhaust_camshaft: exhaust_camshaft,
-            min_rpm: ${fmtG(val('vtec_min_rpm', 5800))} * units.rpm,
+            min_rpm: ${fmtG(val('vtec_min_rpm', 5800))} * units.rpm,${extraConditions.length ? '\n' + extraConditions.join('\n') : ''}
             min_throttle_position: ${fmtG(val('vtec_min_throttle', 0.3))}
         ),`
   out = out.replace(standard, vtec)
@@ -568,12 +577,12 @@ function applyVtec(
     let extra = `    _vtec_exhaust_cam_${bi}\n`
     for (const c of bankCyls[bi]) {
       const pos = firingAngles[order.indexOf(c)]
-      extra += `        .add_lobe(rot360 - ${fmtG(val('exhaust_lobe_center', 112))} * units.deg + ${fmtG(pos)} * units.deg)\n`
+      extra += `        .add_lobe(rot360 - ${fmtG(val('vtec_exhaust_lobe_center', val('exhaust_lobe_center', 112)))} * units.deg + ${fmtG(pos)} * units.deg)\n`
     }
     extra += `    _vtec_intake_cam_${bi}\n`
     for (const c of bankCyls[bi]) {
       const pos = firingAngles[order.indexOf(c)]
-      extra += `        .add_lobe(rot360 + ${fmtG(val('intake_lobe_center', 90))} * units.deg + ${fmtG(pos)} * units.deg)\n`
+      extra += `        .add_lobe(rot360 + ${fmtG(val('vtec_intake_lobe_center', val('intake_lobe_center', 90)))} * units.deg + ${fmtG(pos)} * units.deg)\n`
     }
     out = out.slice(0, end) + extra + out.slice(end)
   }
@@ -597,7 +606,9 @@ function applySettings(script: string, values: Record<string, string>): string {
     if (
       key === 'simulation_frequency' ||
       key === 'intake_lobe_steps' ||
-      key === 'exhaust_lobe_steps'
+      key === 'exhaust_lobe_steps' ||
+      key === 'max_sle_solver_steps' ||
+      key === 'fluid_simulation_steps'
     ) {
       return String(Math.round(n))
     }
@@ -627,6 +638,11 @@ function applySettings(script: string, values: Record<string, string>): string {
     noise: number('noise', 1),
     jitter: number('jitter', 0.1),
     simFreq: number('simulation_frequency', 10000),
+    maxSleSolverSteps: number('max_sle_solver_steps', 128),
+    fluidSimulationSteps: number('fluid_simulation_steps', 8),
+    convolution: number('convolution', 1.0),
+    heatTransferCoefficient: number('heat_transfer_coefficient', 100.0),
+    blockTemperature: number('block_temperature', 90),
     frictionTorque: number('friction_torque', 1),
     soundAttenuation: number('sound_attenuation', 0.8),
     stroke: number('stroke', values['stroke'] ?? 86),
@@ -779,6 +795,18 @@ function applySettings(script: string, values: Record<string, string>): string {
     if (dotallKeys.has(key)) flags += 's'
     if (globalKeys.has(key)) flags += 'g'
     out = out.replace(new RegExp(pattern, flags), replacement)
+  }
+
+  // Engine-level simulation options. Inserted after the simulation_frequency
+  // line inside engine(...) only when the document provides them.
+  const engineExtras: string[] = []
+  if ('max_sle_solver_steps' in values) engineExtras.push(`        max_sle_solver_steps: ${v.maxSleSolverSteps}`)
+  if ('fluid_simulation_steps' in values) engineExtras.push(`        fluid_simulation_steps: ${v.fluidSimulationSteps}`)
+  if ('convolution' in values) engineExtras.push(`        convolution: ${v.convolution}`)
+  if ('heat_transfer_coefficient' in values) engineExtras.push(`        heat_transfer_coefficient: ${v.heatTransferCoefficient}`)
+  if ('block_temperature' in values) engineExtras.push(`        block_temperature: celcius(${v.blockTemperature})`)
+  if (engineExtras.length > 0) {
+    out = out.replace(/^(\s*simulation_frequency:[^\n]*\n)/, `$1${engineExtras.join('\n')}\n`)
   }
 
   // Exhaust cam lobe parameters.

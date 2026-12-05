@@ -867,6 +867,50 @@
       "options": null
     },
     {
+      "key": "vtec_intake_lobe_center",
+      "label": "VTEC吸気ローブ中心",
+      "type": "number",
+      "value": 90,
+      "default": 90,
+      "unit": "deg",
+      "description": "高回転側吸気カムのイベント中心。標準カムと独立に調整できます。",
+      "category": "カム・バルブ",
+      "options": null
+    },
+    {
+      "key": "vtec_exhaust_lobe_center",
+      "label": "VTEC排気ローブ中心",
+      "type": "number",
+      "value": 112,
+      "default": 112,
+      "unit": "deg",
+      "description": "高回転側排気カムのイベント中心。標準カムと独立に調整できます。",
+      "category": "カム・バルブ",
+      "options": null
+    },
+    {
+      "key": "vtec_min_speed",
+      "label": "VTEC切替車速",
+      "type": "number",
+      "value": 10,
+      "default": 10,
+      "unit": "mph",
+      "description": "高回転側カムへの切替に必要な最低車速。",
+      "category": "カム・バルブ",
+      "options": null
+    },
+    {
+      "key": "vtec_manifold_vacuum",
+      "label": "VTEC切替真空度",
+      "type": "number",
+      "value": 5,
+      "default": 5,
+      "unit": "inHg",
+      "description": "切替条件のマニホールド真空度（大気圧からの低下量）。",
+      "category": "カム・バルブ",
+      "options": null
+    },
+    {
       "key": "intake_flow",
       "label": "吸気フローテーブル",
       "type": "string",
@@ -1029,6 +1073,61 @@
       "unit": "比",
       "description": "1速から順にカンマ区切り。",
       "category": "車両・変速機",
+      "options": null
+    },
+    {
+      "key": "max_sle_solver_steps",
+      "label": "SLEソルバーステップ数",
+      "type": "number",
+      "value": 128,
+      "default": 128,
+      "unit": "step",
+      "description": "構造解析の反復上限。大きいほど正確ですが計算が重くなります。",
+      "category": "シミュレーション",
+      "options": null
+    },
+    {
+      "key": "fluid_simulation_steps",
+      "label": "流体シミュレーションステップ数",
+      "type": "number",
+      "value": 8,
+      "default": 8,
+      "unit": "step",
+      "description": "1更新あたりの流体計算回数。大きいほど脈動が正確になります。",
+      "category": "シミュレーション",
+      "options": null
+    },
+    {
+      "key": "convolution",
+      "label": "コンボリューション係数",
+      "type": "number",
+      "value": 1,
+      "default": 1,
+      "unit": "係数",
+      "description": "音響計算の重み付け。",
+      "category": "シミュレーション",
+      "options": null
+    },
+    {
+      "key": "heat_transfer_coefficient",
+      "label": "熱伝達係数",
+      "type": "number",
+      "value": 100,
+      "default": 100,
+      "unit": "係数",
+      "description": "ブロックからの放熱の強さ。大きいほど冷却されます。",
+      "category": "シミュレーション",
+      "options": null
+    },
+    {
+      "key": "block_temperature",
+      "label": "ブロック温度",
+      "type": "number",
+      "value": 90,
+      "default": 90,
+      "unit": "°C",
+      "description": "シミュレーション開始時のエンジンブロック温度。",
+      "category": "シミュレーション",
       "options": null
     }
   ]
