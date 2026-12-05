@@ -43,7 +43,12 @@ onMounted(refreshMaxState)
 <template>
   <header class="titlebar" data-tauri-drag-region>
     <div class="titlebar-left" data-tauri-drag-region>
-      <span class="logo-dot"></span>
+      <svg class="logo-glyph" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M7.5 13V3h9v10" stroke="#B38600" stroke-width="1.6" />
+        <rect x="9" y="7.2" width="6" height="4.2" rx="1" fill="#FFC81E" stroke="#B38600" stroke-width="1.2" />
+        <path d="M12 11.5l3.6 5.9" stroke="#B38600" stroke-width="1.6" stroke-linecap="round" />
+        <circle cx="16.4" cy="18.6" r="2.9" stroke="#B38600" stroke-width="1.4" />
+      </svg>
       <span class="titlebar-name">{{ props.title || 'Engine Sim GUI' }}</span>
     </div>
     <div class="titlebar-center">
@@ -86,11 +91,9 @@ onMounted(refreshMaxState)
 </template>
 
 <style scoped>
-.logo-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--accent);
+.logo-glyph {
+  display: block;
+  flex: 0 0 auto;
 }
 
 .titlebar-name {

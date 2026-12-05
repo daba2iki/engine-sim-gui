@@ -6,11 +6,50 @@ import type { Param } from '../types'
 const props = defineProps<{ param: Param; changed: boolean }>()
 const emit = defineEmits<{ (e: 'update:value', value: Param['value']): void }>()
 
+// Sensible slider ceilings per unit so the range matches what the value means.
+const UNIT_SLIDER_MAX: Record<string, number> = {
+  rpm: 15000,
+  Hz: 20000,
+  deg: 360,
+  mm: 200,
+  cm: 100,
+  inch: 30,
+  cc: 1000,
+  L: 10,
+  kg: 100,
+  g: 1000,
+  'g/mol': 200,
+  'kJ/g': 100,
+  k_carb: 5000,
+  'lb·ft': 2000,
+  N: 1000,
+  s: 2,
+  thou: 1000,
+  step: 1024,
+  'cm²': 100,
+  mph: 60,
+  inHg: 20,
+  '°C': 150,
+  ratio: 20,
+  coefficient: 5,
+  '0〜1': 1,
+  'model value': 10
+}
+
 const sliderMax = computed(() => {
-  const base = Number(props.param.default)
-  if (!Number.isFinite(base) || base === 0) return 10
-  const abs = Math.abs(base)
-  return Math.max(10, Math.ceil(abs * 3))
+  const d = Number(props.param.default)
+  const v = Number(props.param.value)
+  let base: number
+  if (props.param.unit && UNIT_SLIDER_MAX[props.param.unit] !== undefined) {
+    base = UNIT_SLIDER_MAX[props.param.unit]
+  } else if (!Number.isFinite(d) || d === 0) {
+    base = 10
+  } else {
+    base = Math.max(10, Math.ceil(Math.abs(d) * 3))
+  }
+  // Never let the current value fall off the slider.
+  const needed = Math.max(Number.isFinite(v) ? Math.abs(v) : 0, Number.isFinite(d) ? Math.abs(d) : 0)
+  return Math.max(base, Math.ceil(needed * 1.25), 10)
 })
 
 function setValue(value: Param['value']) {

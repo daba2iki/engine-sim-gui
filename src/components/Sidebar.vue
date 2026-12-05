@@ -1,26 +1,22 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-
 defineProps<{
   files: string[]
   currentFile: string | null
   categories: string[]
+  presetNames: string[]
   selectedCategory: string
 }>()
 
 const emit = defineEmits<{
   (e: 'select-file', file: string): void
   (e: 'select-category', category: string): void
-  (e: 'open-file', path: string): void
+  (e: 'new-file'): void
+  (e: 'apply-preset', preset: string): void
   (e: 'open-dialog'): void
 }>()
 
-const pathDraft = ref('')
-
-function tryOpen() {
-  const p = pathDraft.value.trim()
-  if (!p) return
-  emit('open-file', p)
+function baseName(file: string) {
+  return file.split(/[\\/]/).pop() || file
 }
 </script>
 
@@ -35,21 +31,24 @@ function tryOpen() {
         :class="{ active: currentFile === file }"
         @click="emit('select-file', file)"
       >
-        {{ file.split('/').pop() }}
+        {{ baseName(file) }}
       </div>
       <div v-if="files.length === 0" class="sidebar-item">ファイルなし</div>
+      <button type="button" class="sidebar-openbtn" @click="emit('new-file')">＋ 新規作成</button>
       <button type="button" class="sidebar-openbtn" @click="emit('open-dialog')">… ファイルを開く</button>
-      <div class="sidebar-open">
-        <input
-          v-model="pathDraft"
-          class="path-input"
-          type="text"
-          spellcheck="false"
-          placeholder="C:\\...\\engine.json"
-          @keydown.enter="tryOpen"
-        />
-        <button type="button" class="path-btn" @click="tryOpen">開く</button>
-      </div>
+    </section>
+
+    <section class="sidebar-section">
+      <div class="sidebar-title">プリセット</div>
+      <button
+        v-for="preset in presetNames"
+        :key="preset"
+        type="button"
+        class="sidebar-item preset-btn"
+        @click="emit('apply-preset', preset)"
+      >
+        {{ preset }}
+      </button>
     </section>
 
     <section class="sidebar-section">

@@ -135,11 +135,104 @@ async function loadFile(file: string) {
   }
 }
 
+// Presets ported from the old Tk GUI (engine_builder.py _apply_preset).
+const PRESETS: Array<{ name: string; redline: number; values: Record<string, number> }> = [
+  { name: '標準', redline: 7000, values: {} },
+  {
+    name: '高回転',
+    redline: 9000,
+    values: {
+      rev_limit: 9500,
+      runner_length: 12,
+      intake_lobe_duration: 250,
+      exhaust_lobe_duration: 250,
+      intake_lobe_lift: 600,
+      exhaust_lobe_lift: 600,
+      lobe_separation: 108
+    }
+  },
+  {
+    name: '低回転',
+    redline: 6200,
+    values: {
+      rev_limit: 6700,
+      runner_length: 24,
+      plenum_volume: 3,
+      intake_lobe_duration: 210,
+      exhaust_lobe_duration: 215,
+      intake_lobe_lift: 480,
+      exhaust_lobe_lift: 480,
+      lobe_separation: 116
+    }
+  },
+  {
+    name: '街乗り',
+    redline: 7000,
+    values: {
+      rev_limit: 7500,
+      runner_length: 16,
+      intake_lobe_duration: 224,
+      exhaust_lobe_duration: 228,
+      intake_lobe_lift: 520,
+      exhaust_lobe_lift: 520,
+      lobe_separation: 112
+    }
+  }
+]
+
+function applyPreset(name: string) {
+  const preset = PRESETS.find((p) => p.name === name)
+  if (!preset) return
+  if (name === '標準') {
+    params.value.forEach((p) => {
+      p.value = p.default
+    })
+  } else {
+    for (const [key, value] of Object.entries(preset.values)) {
+      const param = params.value.find((p) => p.key === key)
+      if (param) param.value = value
+    }
+  }
+  const redlineParam = params.value.find((p) => p.key === 'redline')
+  if (redlineParam) redlineParam.value = preset.redline
+  status.value = `「${name}」プリセットを適用しました。`
+}
+
+function createNew() {
+  // Start from the current document's parameter set, all at defaults.
+  params.value = params.value.map((p) => ({ ...p, value: p.default }))
+  currentFile.value = null
+  status.value = '新規ファイルを作成しました。保存時に名前を指定してください。'
+}
+
+async function pickSavePath(defaultName: string): Promise<string | null> {
+  try {
+    const { save } = await import('@tauri-apps/plugin-dialog')
+    return await save({
+      title: '保存先を選択',
+      defaultPath: `sample/${defaultName}`,
+      filters: [{ name: 'JSONファイル', extensions: ['json'] }]
+    })
+  } catch (e) {
+    status.value = `保存先の選択に失敗しました: ${e instanceof Error ? e.message : String(e)}`
+    return null
+  }
+}
+
 async function save() {
   const payload = JSON.stringify({ name: params.value.find((p) => p.key === 'engine_name')?.value || 'engine', parameters: params.value }, null, 2)
-  const target = currentFile.value || 'sample/sample.json'
+  let target = currentFile.value
+  if (!target) {
+    const rawName = String(params.value.find((p) => p.key === 'engine_name')?.value || 'engine')
+    const safeName = rawName.replace(/[\\/:*?"<>|]/g, '_') || 'engine'
+    const picked = await pickSavePath(`${safeName}.json`)
+    if (!picked) return
+    target = picked
+  }
   try {
     await invoke('write_json', { path: target, content: payload })
+    currentFile.value = target
+    if (!files.value.includes(target)) files.value.push(target)
     status.value = `${target} に保存しました`
   } catch (e) {
     status.value = `保存に失敗しました: ${e instanceof Error ? e.message : String(e)}`
@@ -151,16 +244,6 @@ function reset() {
     p.value = p.default
   })
   status.value = 'デフォルト値に戻しました'
-}
-
-function openPath(path: string) {
-  const file = path.trim()
-  if (!file) {
-    status.value = 'ファイルのパスを入力してください'
-    return
-  }
-  if (!files.value.includes(file)) files.value.push(file)
-  void loadFile(file)
 }
 
 async function openDialog() {
@@ -222,10 +305,12 @@ onMounted(async () => {
           :files="files"
           :current-file="currentFile"
           :categories="categories"
+          :preset-names="PRESETS.map((p) => p.name)"
           :selected-category="selectedCategory"
           @select-file="loadFile"
           @select-category="selectedCategory = $event"
-          @open-file="openPath"
+          @new-file="createNew"
+          @apply-preset="applyPreset"
           @open-dialog="openDialog"
         />
 
