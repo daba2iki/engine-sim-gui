@@ -7,6 +7,8 @@ export interface Param {
   value: boolean | number | string
   default: boolean | number | string
   unit?: string | null
+  /** Unit the value/default are stored in for .mr generation (set on load). */
+  baseUnit?: string | null
   description?: string
   category?: string
   options?: string[] | null

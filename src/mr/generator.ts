@@ -1,13 +1,16 @@
 /**
  * .mr engine script generator.
  *
- * Ported 1:1 from `old_engine_sim/engine_builder.py`
+ * Ported from `old_engine_sim/engine_builder.py`
  * (make_rotary_script / make_script / apply_vtec / apply_settings).
- * String templates and replacement order are kept verbatim so the output
- * matches the Python reference generator byte-for-byte.
+ * Templates and replacement order follow the Python reference generator;
+ * extra knobs (dyno_*, fuel_name, rotor_*, vtec_lobe_separation) are only
+ * emitted when the document provides them. Values are always written in the
+ * parameter's reference unit (baseUnit), even after GUI unit switching.
  */
 
-import type { EngineDoc } from '../types'
+import type { EngineDoc, Param } from '../types'
+import { convert } from '../units/catalog'
 
 /** Python `f"{n:g}"` — 6 significant digits, no trailing zeros. */
 function fmtG(n: number): string {
@@ -59,7 +62,12 @@ export function defaultFiringOrder(cylinders: number, layout: string): number[] 
   return evens.concat(oddsBack)
 }
 
-export function makeRotaryScript(name: string, rotors: number, redline: number): string {
+export function makeRotaryScript(
+  name: string,
+  rotors: number,
+  redline: number,
+  settings: Record<string, string> = {}
+): string {
   if (!(rotors >= 1 && rotors <= 4)) {
     throw new Error('ローター数は1〜4で指定してください。')
   }
@@ -146,6 +154,19 @@ public node main {
 }
 main()
 `
+  // Rotary meshing quality knobs, only emitted when the document provides them.
+  for (const key of ['rotor_calculation_quality', 'rotor_housing_resolution'] as const) {
+    if (!(key in settings)) continue
+    const text = String(settings[key] ?? '').trim()
+    const n = Number(text)
+    if (!text || Number.isNaN(n)) throw new Error(`${key} の値を入力してください。`)
+    s = s.replace(new RegExp(`${key}: \\d+`), `${key}: ${Math.round(n)}`)
+  }
+  // Fuel name override, only emitted when the document provides a non-empty one.
+  const fuelName = String(settings['fuel_name'] ?? '').trim()
+  if (fuelName) {
+    s = s.replace('fuel: fuel(', `fuel: fuel(name: ${JSON.stringify(fuelName)}, `)
+  }
   return s
 }
 
@@ -167,7 +188,7 @@ export function makeScript(input: MrScriptInput): string {
   let layout = input.layout
   if (layout === '水平対向（ボクサー）') layout = '水平対向'
   if (layout === 'ロータリー') {
-    return makeRotaryScript(input.name, input.cylinders, input.redline)
+    return makeRotaryScript(input.name, input.cylinders, input.redline, settings)
   }
   const cylinders = input.cylinders
   const order = input.firingOrder
@@ -408,7 +429,10 @@ private node builder_camshaft {
     const group = bankCyls[bi]
     s += `    b${bi}\n`
     const defaultFlip = layout === '水平対向' && bi === 0 ? 'true' : 'false'
-    const flipDisplay = String(settings[`bank${bi}_flip`] ?? defaultFlip).toLowerCase()
+    // "自動" (or empty) keeps the layout-dependent default: horizontally
+    // opposed bank 0 renders flipped, every other bank does not.
+    const rawFlip = String(settings[`bank${bi}_flip`] ?? '').trim().toLowerCase()
+    const flipDisplay = rawFlip === '自動' || rawFlip === '' ? defaultFlip : rawFlip
     if (flipDisplay !== 'true' && flipDisplay !== 'false') {
       throw new Error('バンク表示反転は true / false を指定してください。')
     }
@@ -519,6 +543,9 @@ function applyVtec(
     }
     return defaultV
   }
+  // vtec_lobe_separation acts as the default for both VTEC lobe centers when
+  // explicit centers are not provided (05_honda_vtec.mr style).
+  const vtecSeparation = 'vtec_lobe_separation' in values ? val('vtec_lobe_separation', 110) : null
   let out = script.replace(
     'private node builder_head {\n',
     'private node builder_head {\n    input vtec_intake_camshaft;\n    input vtec_exhaust_camshaft;\n'
@@ -577,12 +604,12 @@ function applyVtec(
     let extra = `    _vtec_exhaust_cam_${bi}\n`
     for (const c of bankCyls[bi]) {
       const pos = firingAngles[order.indexOf(c)]
-      extra += `        .add_lobe(rot360 - ${fmtG(val('vtec_exhaust_lobe_center', val('exhaust_lobe_center', 112)))} * units.deg + ${fmtG(pos)} * units.deg)\n`
+      extra += `        .add_lobe(rot360 - ${fmtG(val('vtec_exhaust_lobe_center', vtecSeparation ?? val('exhaust_lobe_center', 112)))} * units.deg + ${fmtG(pos)} * units.deg)\n`
     }
     extra += `    _vtec_intake_cam_${bi}\n`
     for (const c of bankCyls[bi]) {
       const pos = firingAngles[order.indexOf(c)]
-      extra += `        .add_lobe(rot360 + ${fmtG(val('vtec_intake_lobe_center', val('intake_lobe_center', 90)))} * units.deg + ${fmtG(pos)} * units.deg)\n`
+      extra += `        .add_lobe(rot360 + ${fmtG(val('vtec_intake_lobe_center', vtecSeparation ?? val('intake_lobe_center', 90)))} * units.deg + ${fmtG(pos)} * units.deg)\n`
     }
     out = out.slice(0, end) + extra + out.slice(end)
   }
@@ -708,7 +735,11 @@ function applySettings(script: string, values: Record<string, string>): string {
     exhaustLobeDuration: number('exhaust_lobe_duration', 235),
     exhaustLobeGamma: number('exhaust_lobe_gamma', 1.1),
     exhaustLobeLift: number('exhaust_lobe_lift', 551),
-    exhaustLobeSteps: number('exhaust_lobe_steps', 512)
+    exhaustLobeSteps: number('exhaust_lobe_steps', 512),
+    // Dyno sweep knobs (engine-sim defaults: 1000 rpm min, redline max, 100 rpm step).
+    dynoMinSpeed: number('dyno_min_speed', 1000),
+    dynoMaxSpeed: number('dyno_max_speed', 8000),
+    dynoHoldStep: number('dyno_hold_step', 100)
   }
 
   // [key, pattern, replacement] in the exact Python dict order.
@@ -794,19 +825,45 @@ function applySettings(script: string, values: Record<string, string>): string {
     let flags = ''
     if (dotallKeys.has(key)) flags += 's'
     if (globalKeys.has(key)) flags += 'g'
-    out = out.replace(new RegExp(pattern, flags), replacement)
+    const rx = new RegExp(pattern, flags)
+    // Narrow before calling replace(): String.replace has separate overloads
+    // for string and function replacements, and neither accepts the union.
+    if (typeof replacement === 'function') {
+      out = out.replace(rx, replacement)
+    } else {
+      out = out.replace(rx, replacement)
+    }
+  }
+
+  // Fuel name override inside the fuel(...) node, only when the document
+  // provides a non-empty name (engine-sim default: "Gasoline [Default]").
+  if ('fuel_name' in values) {
+    const fuelName = val('fuel_name')
+    if (fuelName) {
+      out = out.replace(/fuel: fuel\(\n/, `fuel: fuel(\n            name: ${JSON.stringify(fuelName)},\n`)
+    }
   }
 
   // Engine-level simulation options. Inserted after the simulation_frequency
   // line inside engine(...) only when the document provides them.
   const engineExtras: string[] = []
+  if ('dyno_min_speed' in values) engineExtras.push(`        dyno_min_speed: ${v.dynoMinSpeed} * units.rpm`)
+  if ('dyno_max_speed' in values) engineExtras.push(`        dyno_max_speed: ${v.dynoMaxSpeed} * units.rpm`)
+  if ('dyno_hold_step' in values) engineExtras.push(`        dyno_hold_step: ${v.dynoHoldStep} * units.rpm`)
   if ('max_sle_solver_steps' in values) engineExtras.push(`        max_sle_solver_steps: ${v.maxSleSolverSteps}`)
   if ('fluid_simulation_steps' in values) engineExtras.push(`        fluid_simulation_steps: ${v.fluidSimulationSteps}`)
   if ('convolution' in values) engineExtras.push(`        convolution: ${v.convolution}`)
   if ('heat_transfer_coefficient' in values) engineExtras.push(`        heat_transfer_coefficient: ${v.heatTransferCoefficient}`)
   if ('block_temperature' in values) engineExtras.push(`        block_temperature: celcius(${v.blockTemperature})`)
   if (engineExtras.length > 0) {
-    out = out.replace(/^(\s*simulation_frequency:[^\n]*\n)/, `$1${engineExtras.join('\n')}\n`)
+    // The template's last engine(...) argument (simulation_frequency) has no
+    // trailing comma, so add one and comma-separate the inserted lines.
+    const block = engineExtras.map((e, i) => e + (i < engineExtras.length - 1 ? ',' : '')).join('\n')
+    // `[ \t]*` (not `\s*`) so the match stays on the simulation_frequency line.
+    out = out.replace(
+      /([ \t]*simulation_frequency:[^\n]*\n)/,
+      (_, line: string) => line.replace(/\n$/, ',\n') + block + '\n'
+    )
   }
 
   // Exhaust cam lobe parameters.
@@ -915,7 +972,13 @@ function applySettings(script: string, values: Record<string, string>): string {
 export function generateMr(doc: EngineDoc): string {
   const values: Record<string, string> = {}
   for (const p of doc.parameters) {
-    values[p.key] = String(p.value)
+    let v: Param['value'] = p.value
+    // The GUI converts values in place when the unit picker is used; write the
+    // reference (base) unit back so generated scripts stay correct.
+    if (p.baseUnit && p.unit && p.baseUnit !== p.unit && typeof p.value === 'number') {
+      v = convert(p.value, p.unit, p.baseUnit)
+    }
+    values[p.key] = String(v)
   }
   const name = String(values['engine_name'] ?? '').trim() || doc.name || 'Custom Engine'
   const cylinders = Number(values['cylinders'] ?? 4)

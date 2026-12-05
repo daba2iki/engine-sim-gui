@@ -64,6 +64,36 @@
       "options": null
     },
     {
+      "key": "bank0_flip",
+      "label": "バンク0表示反転",
+      "type": "select",
+      "value": "自動",
+      "default": "自動",
+      "unit": null,
+      "description": "0番バンクの表示向き。「自動」は水平対向で反転します。",
+      "category": "基本",
+      "options": [
+        "自動",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "key": "bank1_flip",
+      "label": "バンク1表示反転",
+      "type": "select",
+      "value": "自動",
+      "default": "自動",
+      "unit": null,
+      "description": "1番バンクの表示向き。「自動」は水平対向で反転します。",
+      "category": "基本",
+      "options": [
+        "自動",
+        "true",
+        "false"
+      ]
+    },
+    {
       "key": "firing_order",
       "label": "点火順序",
       "type": "string",
@@ -159,6 +189,39 @@
       "default": 10000,
       "unit": "Hz",
       "description": "計算更新頻度。高いほど細かい計算になります。",
+      "category": "基本",
+      "options": null
+    },
+    {
+      "key": "dyno_min_speed",
+      "label": "ダイノ最小回転数",
+      "type": "number",
+      "value": 1000,
+      "default": 1000,
+      "unit": "rpm",
+      "description": "ダイノスウィープの開始回転数。",
+      "category": "基本",
+      "options": null
+    },
+    {
+      "key": "dyno_max_speed",
+      "label": "ダイノ最大回転数",
+      "type": "number",
+      "value": 8000,
+      "default": 8000,
+      "unit": "rpm",
+      "description": "ダイノスウィープの終了回転数。",
+      "category": "基本",
+      "options": null
+    },
+    {
+      "key": "dyno_hold_step",
+      "label": "ダイノ保持ステップ",
+      "type": "number",
+      "value": 100,
+      "default": 100,
+      "unit": "rpm",
+      "description": "各計測点で回転数を保持するステップ幅。",
       "category": "基本",
       "options": null
     },
@@ -325,6 +388,39 @@
       "unit": "係数",
       "description": "ロッド長に対する重心位置。",
       "category": "回転部",
+      "options": null
+    },
+    {
+      "key": "rotor_calculation_quality",
+      "label": "ローター計算品質",
+      "type": "number",
+      "value": 512,
+      "default": 512,
+      "unit": "step",
+      "description": "ロータリーローターのメッシュ計算品質。ロータリーレイアウトでのみ使用。",
+      "category": "回転部",
+      "options": null
+    },
+    {
+      "key": "rotor_housing_resolution",
+      "label": "ハウジング解像度",
+      "type": "number",
+      "value": 512,
+      "default": 512,
+      "unit": "step",
+      "description": "ロータリーハウジングのメッシュ解像度。ロータリーレイアウトでのみ使用。",
+      "category": "回転部",
+      "options": null
+    },
+    {
+      "key": "fuel_name",
+      "label": "燃料名",
+      "type": "string",
+      "value": "Gasoline [Default]",
+      "default": "Gasoline [Default]",
+      "unit": null,
+      "description": "燃料ノードの名前。engine-sim の燃料モデルを識別します。",
+      "category": "燃料",
       "options": null
     },
     {
@@ -863,6 +959,17 @@
       "default": 232,
       "unit": "deg",
       "description": "高回転側排気カムの開弁期間。",
+      "category": "カム・バルブ",
+      "options": null
+    },
+    {
+      "key": "vtec_lobe_separation",
+      "label": "VTECローブセパレーション",
+      "type": "number",
+      "value": 110,
+      "default": 110,
+      "unit": "deg",
+      "description": "VTECカムのローブセパレーション。VTECローブ中心の既定値になります。",
       "category": "カム・バルブ",
       "options": null
     },
