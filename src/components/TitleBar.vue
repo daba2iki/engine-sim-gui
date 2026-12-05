@@ -2,7 +2,7 @@
 import { NInput } from 'naive-ui'
 import { onMounted, ref } from 'vue'
 
-const props = defineProps<{ search: string; title?: string }>()
+const props = defineProps<{ search: string; title?: string; dirty?: boolean }>()
 const emit = defineEmits<{ (e: 'update:search', value: string): void }>()
 
 const isMaximized = ref(false)
@@ -50,6 +50,7 @@ onMounted(refreshMaxState)
         <circle cx="16.4" cy="18.6" r="2.9" stroke="#B38600" stroke-width="1.4" />
       </svg>
       <span class="titlebar-name">{{ props.title || 'Engine Sim GUI' }}</span>
+      <span v-if="props.dirty" class="dirty-dot" title="未保存の変更があります">●</span>
     </div>
     <div class="titlebar-center">
       <n-input
@@ -98,6 +99,13 @@ onMounted(refreshMaxState)
 
 .titlebar-name {
   font-weight: 600;
+}
+
+.dirty-dot {
+  color: var(--accent);
+  font-size: 11px;
+  line-height: 1;
+  animation: fade-in 150ms ease-out both;
 }
 
 .search-input :deep(.n-input-wrapper) {

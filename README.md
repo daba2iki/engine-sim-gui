@@ -9,10 +9,13 @@ Tauri 2 / Vue 3 / TypeScript / Naive UI で実装し、網易雲音楽風の黄�
 - キー名・ラベル・説明で検索
 - カテゴリ別の絞り込み
 - 数値 / 文字列 / bool / select を編集
-- 変更項目のハイライトと変更件数表示
-- 保存 / リセット
+- 単位セレクタで単位を切替(数値は自動換算、.mr 生成時は基準単位に戻す)
+- 変更項目のハイライトと変更件数表示、未保存変更の ● インジケータ
+- プリセット(標準 / 高回転 / 低回転 / 街乗り)
+- 保存(上書き)/ 名前を付けて保存 / リセット
+- `.mr` エンスクリプト生成(旧 Python 版 engine_builder.py 移植)
 - Tauri コマンドによる JSON 読み書き
-- 自前タイトルバー（最小化 / 最大化 / 閉じる）
+- 自前タイトルバー(最小化 / 最大化 / 閉じる)
 
 ## 開発
 
@@ -37,7 +40,12 @@ engine-sim-gui/
 │  │  ├─ TitleBar.vue
 │  │  ├─ Sidebar.vue
 │  │  └─ ParameterCard.vue
+│  ├─ mr/
+│  │  └─ generator.ts
+│  ├─ units/
+│  │  └─ catalog.ts
 │  ├─ style.css
+│  ├─ theme.ts
 │  ├─ types.ts
 │  └─ main.ts
 ├─ sample/

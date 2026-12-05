@@ -8,6 +8,7 @@ import ParameterCard from './components/ParameterCard.vue'
 import type { EngineDoc, Param } from './types'
 import { palette } from './theme'
 import { generateMr } from './mr/generator'
+import { convert } from './units/catalog'
 
 // Naive UI needs literal colors here (it computes shades at runtime; CSS vars crash it).
 const themeOverrides = {
@@ -76,6 +77,19 @@ const selectedCategory = ref('all')
 const files = ref<string[]>([])
 const currentFile = ref<string | null>(null)
 const status = ref('サンプルを読み込みます…')
+const dirty = ref(false)
+
+function markDirty() {
+  dirty.value = true
+}
+
+function engineName(): string {
+  return String(params.value.find((p) => p.key === 'engine_name')?.value || 'engine')
+}
+
+function sanitizeName(name: string): string {
+  return name.replace(/[\\/:*?"<>|]/g, '_') || 'engine'
+}
 
 const categories = computed(() => {
   const cats = Array.from(new Set(params.value.map((p) => p.category || 'その他')))
@@ -111,7 +125,9 @@ function setParams(doc: EngineDoc) {
   params.value = doc.parameters.map((p) => ({
     ...p,
     value: p.value,
-    default: p.default
+    default: p.default,
+    // Remember the reference unit so unit switching can convert back for .mr.
+    baseUnit: p.baseUnit ?? p.unit ?? null
   }))
 }
 
@@ -120,6 +136,7 @@ async function loadFile(file: string) {
   try {
     const raw = await invoke<string>('read_json', { path: file })
     setParams(normalizeDoc(JSON.parse(raw)))
+    dirty.value = false
     status.value = `${file} を読み込みました`
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)
@@ -127,10 +144,20 @@ async function loadFile(file: string) {
     try {
       const res = await fetch(file)
       setParams(normalizeDoc(await res.json()))
+      dirty.value = false
       status.value = `${file} を読み込みました (fallback)`
     } catch (fallbackError) {
-      setParams(fallbackDoc)
-      status.value = `読み込みに失敗しました: ${message}`
+      // The file is gone or unreadable (deleted / renamed outside the app):
+      // drop it from the sidebar and fall back to what is left.
+      files.value = files.value.filter((f) => f !== file)
+      status.value = `${file} を読み込めませんでした: ${message}`
+      if (files.value.length > 0 && currentFile.value === file) {
+        await loadFile(files.value[0])
+        status.value = `${file} を読み込めませんでした: ${message}`
+      } else if (files.value.length === 0) {
+        setParams(fallbackDoc)
+        currentFile.value = null
+      }
     }
   }
 }
@@ -195,6 +222,7 @@ function applyPreset(name: string) {
   }
   const redlineParam = params.value.find((p) => p.key === 'redline')
   if (redlineParam) redlineParam.value = preset.redline
+  markDirty()
   status.value = `「${name}」プリセットを適用しました。`
 }
 
@@ -202,6 +230,7 @@ function createNew() {
   // Start from the current document's parameter set, all at defaults.
   params.value = params.value.map((p) => ({ ...p, value: p.default }))
   currentFile.value = null
+  dirty.value = false
   status.value = '新規ファイルを作成しました。保存時に名前を指定してください。'
 }
 
@@ -219,31 +248,59 @@ async function pickSavePath(defaultName: string): Promise<string | null> {
   }
 }
 
-async function save() {
-  const payload = JSON.stringify({ name: params.value.find((p) => p.key === 'engine_name')?.value || 'engine', parameters: params.value }, null, 2)
-  let target = currentFile.value
-  if (!target) {
-    const rawName = String(params.value.find((p) => p.key === 'engine_name')?.value || 'engine')
-    const safeName = rawName.replace(/[\\/:*?"<>|]/g, '_') || 'engine'
-    const picked = await pickSavePath(`${safeName}.json`)
-    if (!picked) return
-    target = picked
-  }
+async function writeDoc(target: string) {
+  // Omit baseUnit unless it differs from the current unit, so untouched files
+  // (like sample.json) keep their original shape.
+  const outParams = params.value.map((p) => {
+    const { baseUnit, ...rest } = p
+    if (!baseUnit || baseUnit === p.unit) return rest
+    return p
+  })
+  const payload = JSON.stringify({ name: engineName(), parameters: outParams }, null, 2)
   try {
     await invoke('write_json', { path: target, content: payload })
     currentFile.value = target
-    if (!files.value.includes(target)) files.value.push(target)
+    dirty.value = false
     status.value = `${target} に保存しました`
+    // Refresh the sidebar list so saves outside sample/ (or new files) show up.
+    await listFiles()
+    if (!files.value.includes(target)) files.value.push(target)
   } catch (e) {
     status.value = `保存に失敗しました: ${e instanceof Error ? e.message : String(e)}`
   }
+}
+
+async function save() {
+  let target = currentFile.value
+  if (!target) {
+    const picked = await pickSavePath(`${sanitizeName(engineName())}.json`)
+    if (!picked) return
+    target = picked
+  }
+  await writeDoc(target)
+}
+
+async function saveAs() {
+  const picked = await pickSavePath(`${sanitizeName(engineName())}.json`)
+  if (!picked) return
+  await writeDoc(picked)
 }
 
 function reset() {
   params.value.forEach((p) => {
     p.value = p.default
   })
+  markDirty()
   status.value = 'デフォルト値に戻しました'
+}
+
+/** Switch a parameter to another unit, converting value and default in place. */
+function changeUnit(p: Param, unit: string) {
+  if (!p.unit || p.unit === unit) return
+  if (typeof p.value === 'number') p.value = convert(p.value, p.unit, unit)
+  if (typeof p.default === 'number') p.default = convert(p.default, p.unit, unit)
+  p.unit = unit
+  markDirty()
 }
 
 async function openDialog() {
@@ -267,12 +324,12 @@ async function openDialog() {
 
 async function generateMrFile() {
   try {
-    const mr = generateMr({ name: params.value.find((p) => p.key === 'engine_name')?.value || 'engine', parameters: params.value })
-    const base = currentFile.value || 'sample/sample.json'
-    const dir = base.includes('/') ? base.slice(0, base.lastIndexOf('/')) : '.'
-    const rawName = String(params.value.find((p) => p.key === 'engine_name')?.value || 'engine')
-    const safeName = rawName.replace(/[\\/:*?"<>|]/g, '_') || 'engine'
-    const target = `${dir}/${safeName}.mr`
+    const mr = generateMr({ name: engineName(), parameters: params.value })
+    // Normalize separators: files from the dialog may use Windows backslashes.
+    const base = (currentFile.value || 'sample/sample.json').replace(/\\/g, '/')
+    const idx = base.lastIndexOf('/')
+    const dir = idx === -1 ? 'sample' : base.slice(0, idx)
+    const target = `${dir}/${sanitizeName(engineName())}.mr`
     await invoke('write_json', { path: target, content: mr })
     status.value = `${target} を生成しました`
   } catch (e) {
@@ -298,7 +355,7 @@ onMounted(async () => {
 <template>
   <NConfigProvider :theme-overrides="themeOverrides">
     <div class="app-shell">
-      <TitleBar v-model:search="search" />
+      <TitleBar v-model:search="search" :dirty="dirty" />
 
       <div class="body">
         <Sidebar
@@ -316,11 +373,13 @@ onMounted(async () => {
 
         <main class="main">
           <ParameterCard
-            v-for="p in filtered"
+            v-for="(p, i) in filtered"
             :key="p.key"
             :param="p"
             :changed="isChanged(p)"
-            @update:value="(v: Param['value']) => (p.value = v)"
+            :style="{ animationDelay: `${Math.min(i, 15) * 20}ms` }"
+            @update:value="(v: Param['value']) => ((p.value = v), markDirty())"
+            @update:unit="(u: string) => changeUnit(p, u)"
           />
           <div v-if="filtered.length === 0" class="empty-state">
             表示できる項目がありません。検索条件やカテゴリを確認してください。
@@ -336,6 +395,7 @@ onMounted(async () => {
         <div class="actions">
           <NButton class="pill" @click="reset">リセット</NButton>
           <NButton class="mr-button" @click="generateMrFile">.mr 生成</NButton>
+          <NButton class="pill" @click="saveAs">名前を付けて保存</NButton>
           <NButton type="primary" class="pill" @click="save">保存</NButton>
         </div>
       </footer>
