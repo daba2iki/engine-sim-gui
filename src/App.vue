@@ -1,75 +1,121 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { NConfigProvider, NButton } from 'naive-ui'
+import { computed, onMounted, ref, watch } from 'vue'
+import { NConfigProvider, NButton, NPopconfirm, darkTheme, lightTheme, type GlobalThemeOverrides } from 'naive-ui'
 import { invoke } from '@tauri-apps/api/core'
 import TitleBar from './components/TitleBar.vue'
 import Sidebar from './components/Sidebar.vue'
 import ParameterCard from './components/ParameterCard.vue'
 import type { EngineDoc, Param } from './types'
-import { palette } from './theme'
-import { generateMr } from './mr/generator'
+import { palette, darkPalette, type ThemeMode } from './theme'
+import { generateMr, defaultFiringOrder } from './mr/generator'
 import { convert } from './units/catalog'
+// Bundled copy of the sample document: installed apps that cannot locate the
+// project root still get the full parameter set instead of a stub.
+import bundledSample from '../sample/sample.json'
 
 // Naive UI needs literal colors here (it computes shades at runtime; CSS vars crash it).
-const themeOverrides = {
-  common: {
-    primaryColor: palette.accent,
-    primaryColorHover: palette.accentHover,
-    primaryColorPressed: palette.accentActive,
-    primaryColorSuppl: palette.accentHover
-  },
-  Button: {
-    borderRadius: '8px',
-    colorPrimary: palette.accentText,
-    colorPrimaryHover: palette.accentText,
-    colorPrimaryPressed: palette.accentText,
-    colorFocus: palette.accentText
-  },
-  Input: {
-    borderRadius: '8px',
-    borderFocus: palette.accent,
-    boxShadowFocus: `0 0 0 2px ${palette.focusRing}`,
-    colorFocus: palette.selectedBg
-  },
-  InputNumber: {
-    borderRadius: '8px'
-  },
-  Switch: {
-    railColorActive: palette.accent,
-    railColorHoverActive: palette.accentHover,
-    railColorPressedActive: palette.accentActive,
-    nodeColorChecked: palette.white,
-    nodeColorCheckedHover: palette.white,
-    nodeColorCheckedPressed: palette.white
-  },
-  Slider: {
-    railFillColor: palette.accent,
-    railFillColorHover: palette.accentHover,
-    handleColor: palette.accent,
-    handleColorHover: palette.accentHover,
-    handleColorPressed: palette.accentActive
-  },
-  Select: {
-    borderRadius: '8px',
-    borderHover: palette.accent,
-    borderActive: palette.accent,
-    boxShadowFocus: `0 0 0 2px ${palette.focusRing}`
+function buildOverrides(p: typeof palette | typeof darkPalette): GlobalThemeOverrides {
+  return {
+    common: {
+      primaryColor: p.accent,
+      primaryColorHover: p.accentHover,
+      primaryColorPressed: p.accentActive,
+      primaryColorSuppl: p.accentHover
+    },
+    Button: {
+      borderRadius: '8px',
+      colorPrimary: p.accentText,
+      colorPrimaryHover: p.accentText,
+      colorPrimaryPressed: p.accentText,
+      // Focus tint must stay on-palette: a near-black focus color made clicked
+      // buttons look stuck "black" until they lost focus.
+      colorFocus: p.accent
+    },
+    Input: {
+      borderRadius: '8px',
+      borderFocus: p.accent,
+      boxShadowFocus: `0 0 0 2px ${p.focusRing}`,
+      colorFocus: p.selectedBg
+    },
+    InputNumber: {
+      borderRadius: '8px'
+    },
+    Switch: {
+      railColorActive: p.accent,
+      railColorHoverActive: p.accentHover,
+      railColorPressedActive: p.accentActive,
+      nodeColorChecked: p.white,
+      nodeColorCheckedHover: p.white,
+      nodeColorCheckedPressed: p.white
+    },
+    Slider: {
+      railFillColor: p.accent,
+      railFillColorHover: p.accentHover,
+      handleColor: p.accent,
+      handleColorHover: p.accentHover,
+      handleColorPressed: p.accentActive
+    },
+    Select: {
+      borderRadius: '8px',
+      borderHover: p.accent,
+      borderActive: p.accent,
+      boxShadowFocus: `0 0 0 2px ${p.focusRing}`
+    }
   }
 }
 
-const fallbackDoc: EngineDoc = {
-  name: 'sample-engine',
-  parameters: [
-    { key: 'engine_name', label: 'エンジン名', type: 'string', value: 'sample-engine', default: 'sample-engine', description: 'エンジンの識別名。', category: '基本' },
-    { key: 'cylinders', label: '気筒数', type: 'number', value: 4, default: 4, description: 'シリンダー気筒数。', category: '基本' },
-    { key: 'redline', label: 'レッドライン', type: 'number', value: 8000, default: 8000, unit: 'rpm', description: 'リミッター作動回転数。', category: '基本' },
-    { key: 'bank_angle', label: 'バンク角', type: 'number', value: 90, default: 90, unit: 'deg', description: 'V型・W型のバンク間角度。', category: '基本' },
-    { key: 'firing_order', label: '点火順序', type: 'string', value: '0,2,3,1', default: '0,2,3,1', description: '例: 0,2,3,1 (ロータリーは空欄でOK)。', category: '基本' },
-    { key: 'firing_angles', label: '点火角', type: 'string', value: '', default: '', unit: 'deg', description: '点火順に0〜720未満で指定。空欄なら等間隔。', category: '基本' },
-    { key: 'starter_torque', label: 'スタータートルク', type: 'number', value: 70, default: 70, unit: 'lb·ft', description: 'セルがクランクを回す力。', category: '基本' },
-    { key: 'vtec_enabled', label: 'VTECを有効化', type: 'bool', value: false, default: false, description: 'true にすると高回転側カムへ切り替えます。', category: 'カム・バルブ' }
-  ]
+const themeOverrides = buildOverrides(palette)
+const darkThemeOverrides = buildOverrides(darkPalette)
+
+// ---- Theme mode (light / dark / OS follow, persisted; default = OS follow) ----
+const THEME_KEY = 'engine-sim-gui.theme'
+
+function loadThemeMode(): ThemeMode {
+  try {
+    const saved = localStorage.getItem(THEME_KEY)
+    if (saved === 'light' || saved === 'dark' || saved === 'os') return saved
+  } catch {
+    /* private mode etc. */
+  }
+  return 'os'
 }
+
+const themeMode = ref<ThemeMode>(loadThemeMode())
+const systemPrefersDark = ref(
+  typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(prefers-color-scheme: dark)').matches
+    : false
+)
+
+if (typeof window !== 'undefined' && window.matchMedia) {
+  window
+    .matchMedia('(prefers-color-scheme: dark)')
+    .addEventListener('change', (e) => {
+      systemPrefersDark.value = e.matches
+    })
+}
+
+const isDark = computed(
+  () => themeMode.value === 'dark' || (themeMode.value === 'os' && systemPrefersDark.value)
+)
+
+watch(
+  isDark,
+  (dark) => {
+    document.documentElement.classList.toggle('dark', dark)
+  },
+  { immediate: true }
+)
+
+watch(themeMode, (mode) => {
+  try {
+    localStorage.setItem(THEME_KEY, mode)
+  } catch {
+    /* ignore */
+  }
+})
+
+const fallbackDoc = bundledSample as unknown as EngineDoc
 
 const params = ref<Param[]>([])
 const search = ref('')
@@ -96,6 +142,14 @@ const categories = computed(() => {
   return ['すべて', ...cats]
 })
 
+/** VTEC sub-parameters only make sense while VTEC itself is on. Accepts the
+ *  same truthy spellings the .mr generator accepts for vtec_enabled. */
+const vtecEnabled = computed(() => {
+  const p = params.value.find((x) => x.key === 'vtec_enabled')
+  if (!p) return false
+  return ['true', '1', 'yes', 'on'].includes(String(p.value).toLowerCase())
+})
+
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
   return params.value.filter((p) => {
@@ -105,7 +159,10 @@ const filtered = computed(() => {
       p.key.toLowerCase().includes(q) ||
       p.label.toLowerCase().includes(q) ||
       (p.description || '').toLowerCase().includes(q)
-    return matchesCategory && matchesSearch
+    // Hide VTEC detail knobs while VTEC is off (the enable switch stays).
+    const hiddenByVtec =
+      !vtecEnabled.value && p.key.startsWith('vtec_') && p.key !== 'vtec_enabled'
+    return matchesCategory && matchesSearch && !hiddenByVtec
   })
 })
 
@@ -234,7 +291,37 @@ function onParamValue(p: Param, v: Param['value']) {
     return
   }
   p.value = v
+  if (p.key === 'cylinders' || p.key === 'layout') syncFiringOrder()
   markDirty()
+}
+
+/** Changing the cylinder count (or layout) can invalidate the firing order.
+ *  Regenerate the layout-aware default, but only when the current order is no
+ *  longer a valid permutation — a deliberately customized order is kept. */
+function syncFiringOrder() {
+  const orderParam = params.value.find((x) => x.key === 'firing_order')
+  if (!orderParam) return
+  const cylParam = params.value.find((x) => x.key === 'cylinders')
+  const layoutParam = params.value.find((x) => x.key === 'layout')
+  const cylinders = Number(cylParam?.value)
+  const layout = String(layoutParam?.value ?? '直列')
+  if (!Number.isInteger(cylinders) || cylinders < 1 || cylinders > 24) return
+  if (layout === 'ロータリー') return // rotary ignores the firing order
+
+  const parts = String(orderParam.value ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s !== '')
+  const valid =
+    parts.length === cylinders &&
+    parts.every((s) => /^\d+$/.test(s)) &&
+    Array.from(new Set(parts.map(Number)))
+      .sort((a, b) => a - b)
+      .join(',') ===
+      Array.from({ length: cylinders }, (_, i) => i).join(',')
+  if (!valid) {
+    orderParam.value = defaultFiringOrder(cylinders, layout).join(',')
+  }
 }
 
 /** Remove a file from the sidebar list (the file on disk is kept). */
@@ -339,7 +426,14 @@ async function openDialog() {
   }
 }
 
+/** .mr generation feedback: the yellow sweep on the button stays visible for
+ *  at least ~600ms so the click reads even when the write is instant. */
+const generating = ref(false)
+
 async function generateMrFile() {
+  if (generating.value) return
+  generating.value = true
+  const started = Date.now()
   try {
     const mr = generateMr({ name: engineName(), parameters: params.value })
     // Normalize separators: files from the dialog may use Windows backslashes.
@@ -351,15 +445,52 @@ async function generateMrFile() {
     status.value = `${target} を生成しました`
   } catch (e) {
     status.value = `.mr の生成に失敗しました: ${e instanceof Error ? e.message : String(e)}`
+  } finally {
+    const elapsed = Date.now() - started
+    if (elapsed < 600) await new Promise((resolve) => setTimeout(resolve, 600 - elapsed))
+    generating.value = false
   }
 }
 
+// ---- Sidebar file list persistence (⑥) ----
+// The list survives restarts; sample/ auto-scan merges in rather than replaces,
+// so files opened from elsewhere keep their place and order.
+const FILES_KEY = 'engine-sim-gui.files'
+
+function loadStoredFiles(): string[] {
+  try {
+    const raw = localStorage.getItem(FILES_KEY)
+    if (!raw) return []
+    const list = JSON.parse(raw)
+    if (Array.isArray(list)) return list.filter((f): f is string => typeof f === 'string')
+  } catch {
+    /* ignore corrupt storage */
+  }
+  return []
+}
+
+function persistFiles() {
+  try {
+    localStorage.setItem(FILES_KEY, JSON.stringify(files.value))
+  } catch {
+    /* ignore */
+  }
+}
+
+watch(files, persistFiles)
+
 async function listFiles() {
+  const stored = loadStoredFiles()
   try {
     const listed = await invoke<string[]>('list_json_files', { dir: 'sample' })
-    files.value = listed.map((f) => `sample/${f}`)
+    const merged = [...stored]
+    for (const f of listed.map((f) => `sample/${f}`)) {
+      if (!merged.includes(f)) merged.push(f)
+    }
+    files.value = merged.length > 0 ? merged : ['sample/sample.json']
   } catch {
-    files.value = ['sample/sample.json']
+    // No project root (installed app): keep whatever the user had.
+    files.value = stored.length > 0 ? stored : ['sample/sample.json']
   }
 }
 
@@ -370,9 +501,16 @@ onMounted(async () => {
 </script>
 
 <template>
-  <NConfigProvider :theme-overrides="themeOverrides">
+  <NConfigProvider
+    :theme="isDark ? darkTheme : lightTheme"
+    :theme-overrides="isDark ? darkThemeOverrides : themeOverrides"
+  >
     <div class="app-shell">
-      <TitleBar v-model:search="search" :dirty="dirty" />
+      <TitleBar
+        v-model:search="search"
+        v-model:theme-mode="themeMode"
+        :dirty="dirty"
+      />
 
       <div class="body">
         <Sidebar
@@ -409,8 +547,24 @@ onMounted(async () => {
           <span class="status-text">変更件数: {{ changedCount }}</span>
         </div>
         <div class="actions">
-          <NButton class="pill" @click="reset">リセット</NButton>
-          <NButton class="mr-button" @click="generateMrFile">.mr 生成</NButton>
+          <NPopconfirm
+            positive-text="リセット"
+            negative-text="キャンセル"
+            @positive-click="reset"
+          >
+            <template #trigger>
+              <NButton class="pill danger-hover">リセット</NButton>
+            </template>
+            変更を破棄してすべての値をデフォルトに戻しますか?
+          </NPopconfirm>
+          <NButton
+            class="mr-button"
+            :class="{ generating }"
+            :disabled="generating"
+            @click="generateMrFile"
+          >
+            {{ generating ? '生成中…' : '.mr 生成' }}
+          </NButton>
           <NButton class="pill" @click="saveAs">名前を付けて保存</NButton>
           <NButton type="primary" class="pill" @click="save">保存</NButton>
         </div>

@@ -6,6 +6,9 @@ export interface Param {
   type: ParamType
   value: boolean | number | string
   default: boolean | number | string
+  /** Optional hard ceiling (in the parameter's stored unit), e.g. cylinders 24.
+   *  Overrides the slider heuristic so dragging can never run away. */
+  max?: number | null
   unit?: string | null
   /** Unit the value/default are stored in for .mr generation (set on load). */
   baseUnit?: string | null

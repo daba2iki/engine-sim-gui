@@ -86,9 +86,15 @@ fn resolve_target(path: &str) -> PathBuf {
     }
 
     // No existing file yet: write next to an existing `sample/` dir when we
-    // can find one, otherwise create it under the current directory.
+    // can find one. Installed apps have no project root, so fall back to the
+    // per-user data dir (the same one candidate_paths() reads from) instead
+    // of a cwd-relative path that would scatter files wherever the app was
+    // launched from.
     if let Some(root) = find_project_root() {
         return root.join(path);
+    }
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        return PathBuf::from(local).join("engine-sim-gui").join(path);
     }
     PathBuf::from(path)
 }

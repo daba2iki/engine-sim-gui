@@ -19,6 +19,27 @@
   --radius-pill: 999px;
 }
 
+/* Dark mode: the accent yellow stays, surfaces flip. Toggled on <html>
+   by App.vue's theme watcher (light / dark / OS-follow). */
+html.dark {
+  --accent: #FFC81E;
+  --accent-hover: #FFD54A;
+  --accent-active: #E6B000;
+  --accent-text: #1A1A1A;
+  --selected-bg: #3A3115;
+  --selected-text: #FFD54A;
+  --bg: #1E1E1E;
+  --sidebar-bg: #191919;
+  --card-bg: #262626;
+  --text-primary: #EAEAEA;
+  --text-secondary: #8C8C8C;
+  --border: #333333;
+  --hover-bg: #2C2C2C;
+  --white: #FFFFFF;
+  --close-hover: #E81123;
+  --focus-ring: rgba(255, 200, 30, 0.28);
+}
+
 html, body, #app {
   height: 100%;
   margin: 0;
@@ -345,6 +366,14 @@ html, body, #app {
   border-radius: var(--radius-pill) !important;
 }
 
+/* Destructive hover hint for the reset button (paired with a popconfirm). */
+.danger-hover:hover,
+.danger-hover:focus-visible {
+  border-color: var(--close-hover) !important;
+  color: var(--close-hover) !important;
+  background: rgba(232, 17, 35, 0.06) !important;
+}
+
 .mr-button {
   border: 1px solid var(--accent) !important;
   border-radius: var(--radius-pill) !important;
@@ -365,6 +394,36 @@ html, body, #app {
   background: var(--selected-bg) !important;
 }
 
+/* Generating feedback: solid yellow fill with a light sweep travelling across.
+   Applied by App.vue while the .mr write is in flight (min ~600ms visible). */
+.mr-button.generating {
+  position: relative;
+  overflow: hidden;
+  border-color: var(--accent) !important;
+  background: var(--accent) !important;
+  color: var(--accent-text) !important;
+}
+
+.mr-button.generating::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 75%
+  );
+  transform: translateX(-100%);
+  animation: mr-sweep 700ms ease-in-out infinite;
+}
+
+@keyframes mr-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
 .n-button--primary-type {
   background-color: var(--accent) !important;
   color: var(--accent-text) !important;
@@ -379,6 +438,32 @@ html, body, #app {
 .n-button--primary-type:active {
   background-color: var(--accent-active) !important;
   color: var(--accent-text) !important;
+}
+
+/* Clicked buttons must not keep a dark "focus residue": Naive's default
+   pressed/focus tints render near-black on secondary buttons here, which
+   looked like a stuck state. Pin focus/pressed back to the yellow palette. */
+.n-button:focus,
+.n-button:focus-visible {
+  outline: none;
+}
+
+.n-button:not(.n-button--primary-type):focus:not(:active),
+.n-button:not(.n-button--primary-type):focus-visible:not(:active) {
+  background: var(--selected-bg) !important;
+  border-color: var(--accent) !important;
+  color: var(--text-primary) !important;
+}
+
+.n-button:not(.n-button--primary-type):active {
+  background: var(--hover-bg) !important;
+  border-color: var(--accent-active) !important;
+  color: var(--text-primary) !important;
+}
+
+.n-button--primary-type:focus,
+.n-button--primary-type:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring) !important;
 }
 
 .n-switch-rail--active,

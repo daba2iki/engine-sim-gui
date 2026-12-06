@@ -1,11 +1,32 @@
 <script setup lang="ts">
 import { NInput } from 'naive-ui'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import type { ThemeMode } from '../theme'
 
-const props = defineProps<{ search: string; title?: string; dirty?: boolean }>()
-const emit = defineEmits<{ (e: 'update:search', value: string): void }>()
+const props = defineProps<{
+  search: string
+  title?: string
+  dirty?: boolean
+  themeMode: ThemeMode
+}>()
+const emit = defineEmits<{
+  (e: 'update:search', value: string): void
+  (e: 'update:themeMode', value: ThemeMode): void
+}>()
 
 const isMaximized = ref(false)
+
+/** Cycle OS-follow → light → dark → OS-follow. Icon shows the *current* mode. */
+const themeCycle: Record<ThemeMode, ThemeMode> = { os: 'light', light: 'dark', dark: 'os' }
+const themeTitle = computed(() => {
+  if (props.themeMode === 'os') return 'テーマ: 自動 (OS追従) — クリックでライト'
+  if (props.themeMode === 'light') return 'テーマ: ライト — クリックでダーク'
+  return 'テーマ: ダーク — クリックで自動 (OS追従)'
+})
+
+function cycleTheme() {
+  emit('update:themeMode', themeCycle[props.themeMode])
+}
 
 async function refreshMaxState() {
   if (!('__TAURI_INTERNALS__' in window)) return
@@ -62,6 +83,35 @@ onMounted(refreshMaxState)
       />
     </div>
     <div class="titlebar-right" data-tauri-drag-region>
+      <button class="win-btn theme-btn" type="button" :title="themeTitle" @click="cycleTheme">
+        <!-- OS follow: monitor -->
+        <svg v-if="props.themeMode === 'os'" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3" y="4.5" width="18" height="12.5" rx="1.8" stroke="currentColor" stroke-width="1.7" />
+          <line x1="9" y1="20.5" x2="15" y2="20.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          <line x1="12" y1="17" x2="12" y2="20.5" stroke="currentColor" stroke-width="1.7" />
+        </svg>
+        <!-- Light: sun -->
+        <svg v-else-if="props.themeMode === 'light'" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.7" />
+          <line x1="12" y1="2.5" x2="12" y2="5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          <line x1="12" y1="19" x2="12" y2="21.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          <line x1="2.5" y1="12" x2="5" y2="12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          <line x1="19" y1="12" x2="21.5" y2="12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          <line x1="5.3" y1="5.3" x2="7" y2="7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          <line x1="17" y1="17" x2="18.7" y2="18.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          <line x1="5.3" y1="18.7" x2="7" y2="17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          <line x1="17" y1="7" x2="18.7" y2="5.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </svg>
+        <!-- Dark: moon -->
+        <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M20 14.2A8.3 8.3 0 0 1 9.8 4a8.3 8.3 0 1 0 10.2 10.2Z"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
       <button class="win-btn" type="button" title="最小化" @click="windowAction('minimize')">
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
           <line x1="1" y1="6" x2="11" y2="6" stroke="currentColor" stroke-width="1" />
@@ -95,6 +145,10 @@ onMounted(refreshMaxState)
 .logo-glyph {
   display: block;
   flex: 0 0 auto;
+}
+
+.theme-btn {
+  color: var(--selected-text);
 }
 
 .titlebar-name {

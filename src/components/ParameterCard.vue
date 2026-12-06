@@ -75,20 +75,21 @@ const UNIT_SLIDER_MAX: Record<string, number> = {
   'モデル値': 10
 }
 
+/** Slider ceiling. Deliberately independent of the current value: letting the
+ *  range grow with the value created a feedback loop where dragging past the
+ *  right edge made the range (and the value) run away. An explicit `max` from
+ *  the parameter schema wins over the heuristic. */
 const sliderMax = computed(() => {
-  const d = Number(props.param.default)
-  const v = Number(props.param.value)
-  let base: number
-  if (props.param.unit && UNIT_SLIDER_MAX[props.param.unit] !== undefined) {
-    base = UNIT_SLIDER_MAX[props.param.unit]
-  } else if (!Number.isFinite(d) || d === 0) {
-    base = 10
-  } else {
-    base = Math.max(10, Math.ceil(Math.abs(d) * 3))
+  const explicit = props.param.max
+  if (explicit !== undefined && explicit !== null && Number.isFinite(explicit) && explicit > 0) {
+    return explicit
   }
-  // Never let the current value fall off the slider.
-  const needed = Math.max(Number.isFinite(v) ? Math.abs(v) : 0, Number.isFinite(d) ? Math.abs(d) : 0)
-  return Math.max(base, Math.ceil(needed * 1.25), 10)
+  const d = Number(props.param.default)
+  if (props.param.unit && UNIT_SLIDER_MAX[props.param.unit] !== undefined) {
+    return UNIT_SLIDER_MAX[props.param.unit]
+  }
+  if (!Number.isFinite(d) || d === 0) return 10
+  return Math.max(10, Math.ceil(Math.abs(d) * 3))
 })
 
 function setValue(value: Param['value']) {
@@ -105,7 +106,13 @@ const isInteger = computed(() => {
 const step = computed(() => (isInteger.value ? 1 : Math.max(0.01, Number(props.param.default) / 100 || 1)))
 
 function setNumber(value: number) {
-  setValue(isInteger.value ? Math.round(value) : value)
+  let v = isInteger.value ? Math.round(value) : value
+  // Hard schema cap (e.g. cylinders 1–24): typed values clamp too, not just drags.
+  const cap = props.param.max
+  if (cap !== undefined && cap !== null && Number.isFinite(cap) && cap > 0) {
+    v = Math.min(v, cap)
+  }
+  setValue(v)
 }
 
 // Unit picker options: only when the parameter's unit belongs to a dimension
@@ -145,6 +152,7 @@ const unitOptions = computed(() =>
           <NInputNumber
             :value="Number(param.value)"
             :step="step"
+            :max="param.max ?? null"
             class="value-input"
             @update:value="(v: number | null) => setNumber(v ?? 0)"
           />
