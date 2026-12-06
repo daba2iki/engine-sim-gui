@@ -47,12 +47,22 @@ export function defaultFiringOrder(cylinders: number, layout: string): number[] 
     '4|*': [0, 2, 3, 1],
     '5|*': [0, 1, 3, 4, 2],
     '4|水平対向': [0, 2, 1, 3],
+    '6|水平対向': [0, 5, 2, 1, 4, 3],
+    '8|水平対向': [0, 3, 4, 6, 1, 2, 5, 7],
     '6|直列': [0, 4, 2, 5, 1, 3],
     '6|V型': [0, 3, 1, 4, 2, 5],
     '8|V型': [0, 7, 3, 2, 5, 4, 6, 1]
   }
   const preferred = common[`${cylinders}|${layout}`] ?? common[`${cylinders}|*`]
   if (preferred) return preferred.slice()
+  if (layout === '水平対向') {
+    // Generic boxer order for even counts above the tuned ones (10, 12, …):
+    // bank0 block followed by bank1 block. Each opposing pair then sits N/2
+    // firing slots apart — exactly 360° of crank — so the pairs stay in phase
+    // (simultaneous TDC) like the tuned orders and the real EJ25/992.2 do.
+    // Bank alternation is lost, which is the acceptable compromise.
+    return range(0, cylinders, 2).concat(range(1, cylinders, 2))
+  }
   if (cylinders % 2) {
     return range(0, cylinders, 2).concat(range(1, cylinders, 2))
   }
@@ -198,6 +208,11 @@ export function makeScript(input: MrScriptInput): string {
     .map((x) => Number(x))
   if (cylinders < 1 || cylinders > 24) {
     throw new Error('気筒数は1〜24で指定してください。')
+  }
+  if (layout === '水平対向' && cylinders % 2) {
+    // Odd counts cannot split into opposing pairs (e.g. 5 → 3+2 leaves one
+    // cylinder unpaired), so the boxer geometry would be meaningless.
+    throw new Error('水平対向レイアウトは偶数気筒のみ対応しています。')
   }
   if (
     JSON.stringify(order.slice().sort((a, b) => a - b)) !==

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { NConfigProvider, NButton, NPopconfirm, darkTheme, lightTheme, type GlobalThemeOverrides } from 'naive-ui'
 import { invoke } from '@tauri-apps/api/core'
 import TitleBar from './components/TitleBar.vue'
@@ -150,6 +150,109 @@ const vtecEnabled = computed(() => {
   return ['true', '1', 'yes', 'on'].includes(String(p.value).toLowerCase())
 })
 
+/** Recommended high-side cam values when VTEC is switched on. */
+function vtecRecommendations(): Record<string, number> {
+  const param = (key: string): Param | undefined =>
+    params.value.find((x) => x.key === key)
+  const num = (key: string): number => {
+    const n = Number(param(key)?.value)
+    return Number.isFinite(n) ? n : 0
+  }
+  // Re-express a value in the target parameter's current unit: the shipped
+  // schema mixes units (base lift in thou, VTEC lift in mm), so the raw
+  // formula only makes sense after conversion.
+  const into = (srcKey: string, dstKey: string, value: number): number => {
+    const src = param(srcKey)?.unit
+    const dst = param(dstKey)?.unit
+    if (!src || !dst) return value
+    return convert(value, src, dst)
+  }
+  const round1 = (x: number): number => Math.round(x * 10) / 10
+  const minRpmInTarget = into('redline', 'vtec_min_rpm', num('redline') * 0.7)
+  return {
+    vtec_min_rpm:
+      param('vtec_min_rpm')?.unit === 'rpm'
+        ? Math.round(minRpmInTarget / 100) * 100
+        : round1(minRpmInTarget),
+    vtec_intake_lift: round1(
+      into('intake_lobe_lift', 'vtec_intake_lift', num('intake_lobe_lift') * 1.15)
+    ),
+    vtec_exhaust_lift: round1(
+      into('exhaust_lobe_lift', 'vtec_exhaust_lift', num('exhaust_lobe_lift') * 1.15)
+    ),
+    vtec_intake_duration:
+      into('intake_lobe_duration', 'vtec_intake_duration', num('intake_lobe_duration')) + 10,
+    vtec_exhaust_duration:
+      into('exhaust_lobe_duration', 'vtec_exhaust_duration', num('exhaust_lobe_duration')) + 8,
+    vtec_intake_lobe_center: into(
+      'intake_lobe_center',
+      'vtec_intake_lobe_center',
+      num('intake_lobe_center')
+    ),
+    vtec_exhaust_lobe_center: into(
+      'exhaust_lobe_center',
+      'vtec_exhaust_lobe_center',
+      num('exhaust_lobe_center')
+    )
+  }
+}
+
+let vtecFlashTimer: ReturnType<typeof setTimeout> | null = null
+
+// Loading a file that already has VTEC on must NOT trigger the auto-fill /
+// scroll below — only a manual OFF→ON toggle should. setParams() mutes the
+// watcher across the flush in which the document lands.
+let vtecWatchMuted = false
+
+function muteVtecWatch() {
+  vtecWatchMuted = true
+  nextTick(() => {
+    vtecWatchMuted = false
+  })
+}
+
+// OFF → ON transition: fill in the recommended values and lead the eye to the
+// VTEC cards that just appeared (they are hidden while VTEC is off).
+watch(vtecEnabled, async (on, wasOn) => {
+  if (!on || wasOn || vtecWatchMuted) return
+  const rec = vtecRecommendations()
+  for (const p of params.value) {
+    if (p.key in rec) p.value = rec[p.key]
+  }
+  status.value = 'VTECを有効化しました。推奨設定を自動入力しました。'
+  await nextTick()
+  const first = document.getElementById('param-vtec_enabled')
+  if (!first) return
+  first.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  for (const p of params.value) {
+    if (p.key.startsWith('vtec_')) {
+      document.getElementById('param-' + p.key)?.classList.add('vtec-flash')
+    }
+  }
+  if (vtecFlashTimer) clearTimeout(vtecFlashTimer)
+  vtecFlashTimer = setTimeout(() => {
+    document
+      .querySelectorAll('.vtec-flash')
+      .forEach((el) => el.classList.remove('vtec-flash'))
+  }, 2000)
+})
+
+// Odd-cylinder boxers cannot split into opposing pairs (5 → 3+2 leaves one
+// cylinder unpaired), so block generation in the UI and explain the reason.
+// The generator throws the same error as a backstop for loaded files.
+const oddBoxerBlock = computed(() => {
+  const layout = params.value.find((p) => p.key === 'layout')
+  const cyl = params.value.find((p) => p.key === 'cylinders')
+  if (!layout || !cyl) return null
+  const isBoxer =
+    String(layout.value) === '水平対向' ||
+    String(layout.value) === '水平対向（ボクサー）'
+  if (!isBoxer) return null
+  const n = Number(cyl.value)
+  if (!Number.isInteger(n) || n % 2 === 0) return null
+  return `水平対向は奇数気筒（${n}気筒）には対応できません。偶数気筒にしてください。`
+})
+
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
   return params.value.filter((p) => {
@@ -179,6 +282,7 @@ function normalizeDoc(data: any): EngineDoc {
 }
 
 function setParams(doc: EngineDoc) {
+  muteVtecWatch()
   params.value = doc.parameters.map((p) => ({
     ...p,
     value: p.value,
@@ -547,6 +651,7 @@ onMounted(async () => {
           <span class="status-text">変更件数: {{ changedCount }}</span>
         </div>
         <div class="actions">
+          <span v-if="oddBoxerBlock" class="block-reason">{{ oddBoxerBlock }}</span>
           <NPopconfirm
             positive-text="リセット"
             negative-text="キャンセル"
@@ -560,7 +665,8 @@ onMounted(async () => {
           <NButton
             class="mr-button"
             :class="{ generating }"
-            :disabled="generating"
+            :disabled="generating || !!oddBoxerBlock"
+            :title="oddBoxerBlock || undefined"
             @click="generateMrFile"
           >
             {{ generating ? '生成中…' : '.mr 生成' }}

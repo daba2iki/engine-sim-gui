@@ -32,6 +32,9 @@
     "icon": [
       "icons/icon.ico",
       "icons/icon.png"
-    ]
+    ],
+    "resources": {
+      "../sample/sample.json": "sample/sample.json"
+    }
   }
 }

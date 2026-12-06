@@ -13,6 +13,8 @@
   --border: #EEEEEE;
   --hover-bg: #F2F2F2;
   --white: #FFFFFF;
+  --btn-bg: #FFFFFF;
+  --mr-btn-text: #1A1A1A;
   --close-hover: #E81123;
   --focus-ring: rgba(255, 200, 30, 0.20);
   --radius: 8px;
@@ -36,6 +38,8 @@ html.dark {
   --border: #333333;
   --hover-bg: #2C2C2C;
   --white: #FFFFFF;
+  --btn-bg: #262626;
+  --mr-btn-text: #FFD54A;
   --close-hover: #E81123;
   --focus-ring: rgba(255, 200, 30, 0.28);
 }
@@ -208,7 +212,7 @@ html, body, #app {
   padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--white);
+  background: var(--btn-bg);
   color: var(--selected-text);
   font-size: 12px;
   text-align: left;
@@ -377,20 +381,20 @@ html, body, #app {
 .mr-button {
   border: 1px solid var(--accent) !important;
   border-radius: var(--radius-pill) !important;
-  color: var(--accent-text) !important;
+  color: var(--mr-btn-text) !important;
   background: transparent !important;
 }
 
 .mr-button:hover,
 .mr-button:focus {
   border-color: var(--accent-hover) !important;
-  color: var(--accent-text) !important;
+  color: var(--mr-btn-text) !important;
   background: var(--selected-bg) !important;
 }
 
 .mr-button:active {
   border-color: var(--accent-active) !important;
-  color: var(--accent-text) !important;
+  color: var(--mr-btn-text) !important;
   background: var(--selected-bg) !important;
 }
 
@@ -504,4 +508,24 @@ html, body, #app {
 
 .n-base-select-menu {
   border-radius: var(--radius);
+}
+
+/* VTEC reveal: temporary highlight on the cards that appeared when VTEC was
+   switched on, so the eye is led to the newly editable knobs (~2s). Static
+   (no keyframes): .card already runs a card-in animation and swapping the
+   animation shorthand would replay it as a flicker when the class is removed. */
+.card.vtec-flash {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* Reason shown next to the disabled .mr generate button (odd-cyl boxer). */
+.block-reason {
+  align-self: center;
+  font-size: 12px;
+  color: #B45309;
+}
+
+html.dark .block-reason {
+  color: #FBBF24;
 }

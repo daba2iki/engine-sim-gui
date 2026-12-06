@@ -123,7 +123,7 @@ const unitOptions = computed(() =>
 </script>
 
 <template>
-  <article class="card" :class="{ modified: changed }">
+  <article :id="'param-' + param.key" class="card" :class="{ modified: changed }">
     <div class="card-header">
       <div class="card-meta">
         <div class="card-title">{{ param.label }}</div>
