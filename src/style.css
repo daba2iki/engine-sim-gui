@@ -139,6 +139,47 @@ html, body, #app {
   color: var(--selected-text);
 }
 
+/* File rows carry a hover-only remove button on the right. */
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-remove {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.file-item:hover .file-remove,
+.file-remove:focus-visible {
+  opacity: 1;
+}
+
+.file-remove:hover {
+  background: var(--close-hover);
+  color: var(--white);
+}
+
 .sidebar-openbtn {
   display: block;
   width: 100%;
@@ -159,18 +200,8 @@ html, body, #app {
   border-color: var(--accent);
 }
 
-.sidebar-openbtn:active,
-.preset-btn:active {
+.sidebar-openbtn:active {
   transform: translateY(1px);
-}
-
-.preset-btn {
-  display: block;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  text-align: left;
 }
 
 .main {

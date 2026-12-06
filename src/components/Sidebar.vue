@@ -3,15 +3,14 @@ defineProps<{
   files: string[]
   currentFile: string | null
   categories: string[]
-  presetNames: string[]
   selectedCategory: string
 }>()
 
 const emit = defineEmits<{
   (e: 'select-file', file: string): void
+  (e: 'remove-file', file: string): void
   (e: 'select-category', category: string): void
   (e: 'new-file'): void
-  (e: 'apply-preset', preset: string): void
   (e: 'open-dialog'): void
 }>()
 
@@ -27,28 +26,26 @@ function baseName(file: string) {
       <div
         v-for="file in files"
         :key="file"
-        class="sidebar-item"
+        class="sidebar-item file-item"
         :class="{ active: currentFile === file }"
         @click="emit('select-file', file)"
       >
-        {{ baseName(file) }}
+        <span class="file-name">{{ baseName(file) }}</span>
+        <button
+          type="button"
+          class="file-remove"
+          title="リストから削除(ファイルは消えません)"
+          @click.stop="emit('remove-file', file)"
+        >
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+            <line x1="1.5" y1="1.5" x2="8.5" y2="8.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+            <line x1="8.5" y1="1.5" x2="1.5" y2="8.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+          </svg>
+        </button>
       </div>
       <div v-if="files.length === 0" class="sidebar-item">ファイルなし</div>
       <button type="button" class="sidebar-openbtn" @click="emit('new-file')">＋ 新規作成</button>
       <button type="button" class="sidebar-openbtn" @click="emit('open-dialog')">… ファイルを開く</button>
-    </section>
-
-    <section class="sidebar-section">
-      <div class="sidebar-title">プリセット</div>
-      <button
-        v-for="preset in presetNames"
-        :key="preset"
-        type="button"
-        class="sidebar-item preset-btn"
-        @click="emit('apply-preset', preset)"
-      >
-        {{ preset }}
-      </button>
     </section>
 
     <section class="sidebar-section">

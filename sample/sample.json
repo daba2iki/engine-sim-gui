@@ -13,6 +13,22 @@
       "options": null
     },
     {
+      "key": "preset",
+      "label": "プリセット",
+      "type": "select",
+      "value": "標準",
+      "default": "標準",
+      "unit": null,
+      "description": "選択すると関連パラメータをまとめて調整します。",
+      "category": "基本",
+      "options": [
+        "標準",
+        "高回転",
+        "低回転",
+        "街乗り"
+      ]
+    },
+    {
       "key": "cylinders",
       "label": "気筒数",
       "type": "number",

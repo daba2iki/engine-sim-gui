@@ -226,6 +226,23 @@ function applyPreset(name: string) {
   status.value = `「${name}」プリセットを適用しました。`
 }
 
+/** Parameter value handler. The `preset` select acts as a button: apply and
+ *  snap back to its default so it never counts as a changed parameter. */
+function onParamValue(p: Param, v: Param['value']) {
+  if (p.key === 'preset') {
+    applyPreset(String(v))
+    return
+  }
+  p.value = v
+  markDirty()
+}
+
+/** Remove a file from the sidebar list (the file on disk is kept). */
+function removeFile(file: string) {
+  files.value = files.value.filter((f) => f !== file)
+  status.value = 'ファイルをリストから削除しました(ディスク上のファイルは残ります)'
+}
+
 function createNew() {
   // Start from the current document's parameter set, all at defaults.
   params.value = params.value.map((p) => ({ ...p, value: p.default }))
@@ -362,12 +379,11 @@ onMounted(async () => {
           :files="files"
           :current-file="currentFile"
           :categories="categories"
-          :preset-names="PRESETS.map((p) => p.name)"
           :selected-category="selectedCategory"
           @select-file="loadFile"
+          @remove-file="removeFile"
           @select-category="selectedCategory = $event"
           @new-file="createNew"
-          @apply-preset="applyPreset"
           @open-dialog="openDialog"
         />
 
@@ -378,7 +394,7 @@ onMounted(async () => {
             :param="p"
             :changed="isChanged(p)"
             :style="{ animationDelay: `${Math.min(i, 15) * 20}ms` }"
-            @update:value="(v: Param['value']) => ((p.value = v), markDirty())"
+            @update:value="(v: Param['value']) => onParamValue(p, v)"
             @update:unit="(u: string) => changeUnit(p, u)"
           />
           <div v-if="filtered.length === 0" class="empty-state">

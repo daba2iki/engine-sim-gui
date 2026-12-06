@@ -49,7 +49,7 @@ onMounted(refreshMaxState)
         <path d="M12 11.5l3.6 5.9" stroke="#B38600" stroke-width="1.6" stroke-linecap="round" />
         <circle cx="16.4" cy="18.6" r="2.9" stroke="#B38600" stroke-width="1.4" />
       </svg>
-      <span class="titlebar-name">{{ props.title || 'Engine Sim GUI' }}</span>
+      <span class="titlebar-name">{{ props.title || 'Engine Sim GUI Generator' }}</span>
       <span v-if="props.dirty" class="dirty-dot" title="未保存の変更があります">●</span>
     </div>
     <div class="titlebar-center">

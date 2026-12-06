@@ -1,4 +1,4 @@
-# Engine Sim GUI
+# Engine Sim GUI Generator
 
 `ange-yaghi/engine-sim` 用のエンジンパラメータを編集するための Windows 向け GUI アプリです。  
 Tauri 2 / Vue 3 / TypeScript / Naive UI で実装し、網易雲音楽風の黄色テーマとカスタムタイトルバーを使います。
