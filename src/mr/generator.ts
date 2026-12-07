@@ -183,6 +183,9 @@ main()
 export interface MrScriptInput {
   name: string
   cylinders: number
+  /** Rotary rotor count; falls back to `cylinders` for documents saved before
+   *  the rotors parameter existed. Only consumed by the rotary layout. */
+  rotors?: number
   layout: string
   bankAngle: number
   bore: number
@@ -198,7 +201,7 @@ export function makeScript(input: MrScriptInput): string {
   let layout = input.layout
   if (layout === '水平対向（ボクサー）') layout = '水平対向'
   if (layout === 'ロータリー') {
-    return makeRotaryScript(input.name, input.cylinders, input.redline, settings)
+    return makeRotaryScript(input.name, input.rotors ?? input.cylinders, input.redline, settings)
   }
   const cylinders = input.cylinders
   const order = input.firingOrder
@@ -997,6 +1000,8 @@ export function generateMr(doc: EngineDoc): string {
   }
   const name = String(values['engine_name'] ?? '').trim() || doc.name || 'Custom Engine'
   const cylinders = Number(values['cylinders'] ?? 4)
+  // Rotary uses a dedicated rotor count; older documents only carry `cylinders`.
+  const rotors = Number(values['rotors'] ?? values['cylinders'] ?? 2)
   const layout = String(values['layout'] ?? '直列')
   const bankAngle = Number(values['bank_angle'] ?? 90)
   const bore = Number(values['bore'] ?? 86)
@@ -1010,6 +1015,7 @@ export function generateMr(doc: EngineDoc): string {
   return makeScript({
     name,
     cylinders,
+    rotors,
     layout,
     bankAngle,
     bore,

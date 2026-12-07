@@ -60,6 +60,10 @@ function buildOverrides(p: typeof palette | typeof darkPalette): GlobalThemeOver
       borderHover: p.accent,
       borderActive: p.accent,
       boxShadowFocus: `0 0 0 2px ${p.focusRing}`
+    },
+    // Popconfirm inherits the Popover theme; keep the corners on-manual (8px).
+    Popover: {
+      borderRadius: '8px'
     }
   }
 }
@@ -211,15 +215,17 @@ function muteVtecWatch() {
   })
 }
 
-// OFF → ON transition: fill in the recommended values and lead the eye to the
-// VTEC cards that just appeared (they are hidden while VTEC is off).
-watch(vtecEnabled, async (on, wasOn) => {
-  if (!on || wasOn || vtecWatchMuted) return
+/** Write the recommended values onto the VTEC parameters (shared by the
+ *  auto-fill on toggle and the manual "apply" button). */
+function fillVtecRecommendations() {
   const rec = vtecRecommendations()
   for (const p of params.value) {
     if (p.key in rec) p.value = rec[p.key]
   }
-  status.value = 'VTECを有効化しました。推奨設定を自動入力しました。'
+}
+
+/** Lead the eye to the VTEC cards: scroll to the enable switch and flash them. */
+async function flashVtecCards() {
   await nextTick()
   const first = document.getElementById('param-vtec_enabled')
   if (!first) return
@@ -235,7 +241,25 @@ watch(vtecEnabled, async (on, wasOn) => {
       .querySelectorAll('.vtec-flash')
       .forEach((el) => el.classList.remove('vtec-flash'))
   }, 2000)
+}
+
+// OFF → ON transition: fill in the recommended values and lead the eye to the
+// VTEC cards that just appeared (they are hidden while VTEC is off).
+watch(vtecEnabled, async (on, wasOn) => {
+  if (!on || wasOn || vtecWatchMuted) return
+  fillVtecRecommendations()
+  status.value = 'VTECを有効化しました。推奨設定を自動入力しました。'
+  await flashVtecCards()
 })
+
+// Manual re-apply button on the vtec_enabled card (for values the user tweaked
+// afterwards, or after loading a document whose VTEC values were hand-set).
+async function applyVtecRecommendations() {
+  fillVtecRecommendations()
+  markDirty()
+  status.value = 'VTECの推奨設定を反映しました。'
+  await flashVtecCards()
+}
 
 // Odd-cylinder boxers cannot split into opposing pairs (5 → 3+2 leaves one
 // cylinder unpaired), so block generation in the UI and explain the reason.
@@ -253,6 +277,13 @@ const oddBoxerBlock = computed(() => {
   return `水平対向は奇数気筒（${n}気筒）には対応できません。偶数気筒にしてください。`
 })
 
+/** Engine family driving which parameters are shown: the rotary layout hides
+ *  reciprocating-only knobs and shows rotor-specific ones instead. */
+const currentEngine = computed<'reciprocating' | 'rotary'>(() => {
+  const layout = params.value.find((p) => p.key === 'layout')
+  return String(layout?.value ?? '') === 'ロータリー' ? 'rotary' : 'reciprocating'
+})
+
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
   return params.value.filter((p) => {
@@ -265,13 +296,18 @@ const filtered = computed(() => {
     // Hide VTEC detail knobs while VTEC is off (the enable switch stays).
     const hiddenByVtec =
       !vtecEnabled.value && p.key.startsWith('vtec_') && p.key !== 'vtec_enabled'
-    return matchesCategory && matchesSearch && !hiddenByVtec
+    // Reciprocating-only / rotary-only parameters are hidden for the other family.
+    const matchesEngine = !p.engines || p.engines.includes(currentEngine.value)
+    return matchesCategory && matchesSearch && matchesEngine && !hiddenByVtec
   })
 })
 
 const changedCount = computed(() => params.value.filter(isChanged).length)
 
 function isChanged(p: Param) {
+  // The preset select is a command, not a value: it never counts as changed
+  // (its display state is driven by presetDisplay below).
+  if (p.key === 'preset') return false
   return JSON.stringify(p.value) !== JSON.stringify(p.default)
 }
 
@@ -290,6 +326,10 @@ function setParams(doc: EngineDoc) {
     // Remember the reference unit so unit switching can convert back for .mr.
     baseUnit: p.baseUnit ?? p.unit ?? null
   }))
+  // Adopt the saved preset; documents without one (or with an unknown value)
+  // fall back to 標準. Deviating values then read as 「カスタム」 via presetDisplay.
+  const saved = String(params.value.find((p) => p.key === 'preset')?.value ?? '')
+  appliedPreset.value = PRESETS.some((preset) => preset.name === saved) ? saved : '標準'
 }
 
 async function loadFile(file: string) {
@@ -324,8 +364,9 @@ async function loadFile(file: string) {
 }
 
 // Presets ported from the old Tk GUI (engine_builder.py _apply_preset).
+// 標準 must equal the schema defaults, or a pristine document would show as カスタム.
 const PRESETS: Array<{ name: string; redline: number; values: Record<string, number> }> = [
-  { name: '標準', redline: 7000, values: {} },
+  { name: '標準', redline: 8000, values: {} },
   {
     name: '高回転',
     redline: 9000,
@@ -368,6 +409,27 @@ const PRESETS: Array<{ name: string; redline: number; values: Record<string, num
   }
 ]
 
+/** The last applied preset; the select's display is derived by comparing the
+ *  current values against this preset's definition (no snapshot needed). */
+const appliedPreset = ref('標準')
+
+/** Display value for the preset select: the applied preset's name while every
+ *  engine-visible parameter still matches its baseline, otherwise 「カスタム」.
+ *  Search/category filtering is deliberately ignored — only the engine family
+ *  decides which parameters take part in the comparison. */
+const presetDisplay = computed(() => {
+  const preset = PRESETS.find((p) => p.name === appliedPreset.value)
+  if (!preset) return 'カスタム'
+  for (const p of params.value) {
+    if (p.key === 'preset') continue
+    if (p.engines && !p.engines.includes(currentEngine.value)) continue
+    const baseline =
+      p.key === 'redline' ? preset.redline : p.key in preset.values ? preset.values[p.key] : p.default
+    if (JSON.stringify(p.value) !== JSON.stringify(baseline)) return 'カスタム'
+  }
+  return appliedPreset.value
+})
+
 function applyPreset(name: string) {
   const preset = PRESETS.find((p) => p.name === name)
   if (!preset) return
@@ -383,14 +445,19 @@ function applyPreset(name: string) {
   }
   const redlineParam = params.value.find((p) => p.key === 'redline')
   if (redlineParam) redlineParam.value = preset.redline
+  // Record the applied preset in the document so a reload restores the state.
+  const presetParam = params.value.find((p) => p.key === 'preset')
+  if (presetParam) presetParam.value = name
+  appliedPreset.value = name
   markDirty()
   status.value = `「${name}」プリセットを適用しました。`
 }
 
-/** Parameter value handler. The `preset` select acts as a button: apply and
- *  snap back to its default so it never counts as a changed parameter. */
+/** Parameter value handler. The `preset` select acts as a button: apply the
+ *  chosen preset; 「カスタム」 is display-only and selecting it does nothing. */
 function onParamValue(p: Param, v: Param['value']) {
   if (p.key === 'preset') {
+    if (String(v) === 'カスタム') return
     applyPreset(String(v))
     return
   }
@@ -437,6 +504,7 @@ function removeFile(file: string) {
 function createNew() {
   // Start from the current document's parameter set, all at defaults.
   params.value = params.value.map((p) => ({ ...p, value: p.default }))
+  appliedPreset.value = '標準'
   currentFile.value = null
   dirty.value = false
   status.value = '新規ファイルを作成しました。保存時に名前を指定してください。'
@@ -498,6 +566,7 @@ function reset() {
   params.value.forEach((p) => {
     p.value = p.default
   })
+  appliedPreset.value = '標準'
   markDirty()
   status.value = 'デフォルト値に戻しました'
 }
@@ -635,10 +704,15 @@ onMounted(async () => {
             :key="p.key"
             :param="p"
             :changed="isChanged(p)"
+            :display-value="p.key === 'preset' ? presetDisplay : null"
             :style="{ animationDelay: `${Math.min(i, 15) * 20}ms` }"
             @update:value="(v: Param['value']) => onParamValue(p, v)"
             @update:unit="(u: string) => changeUnit(p, u)"
-          />
+          >
+            <template v-if="p.key === 'vtec_enabled' && vtecEnabled" #action>
+              <NButton size="small" @click="applyVtecRecommendations">推奨設定を反映</NButton>
+            </template>
+          </ParameterCard>
           <div v-if="filtered.length === 0" class="empty-state">
             表示できる項目がありません。検索条件やカテゴリを確認してください。
           </div>

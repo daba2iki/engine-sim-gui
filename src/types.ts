@@ -15,6 +15,9 @@ export interface Param {
   description?: string
   category?: string
   options?: string[] | null
+  /** Engine families this parameter belongs to; omitted (or null) = both.
+   *  The GUI hides parameters whose list excludes the active engine type. */
+  engines?: Array<'reciprocating' | 'rotary'> | null
 }
 
 export interface EngineDoc {

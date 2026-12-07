@@ -4,7 +4,13 @@ import { NSwitch, NSlider, NInput, NInputNumber, NSelect } from 'naive-ui'
 import type { Param } from '../types'
 import { switchableUnits } from '../units/catalog'
 
-const props = defineProps<{ param: Param; changed: boolean }>()
+const props = defineProps<{
+  param: Param
+  changed: boolean
+  /** Overrides the select's displayed value without writing to the param
+   *  (used by the preset card to show the applied preset / 「カスタム」). */
+  displayValue?: string | null
+}>()
 const emit = defineEmits<{
   (e: 'update:value', value: Param['value']): void
   (e: 'update:unit', unit: string): void
@@ -176,11 +182,15 @@ const unitOptions = computed(() =>
 
         <NSelect
           v-else-if="param.type === 'select'"
-          :value="String(param.value)"
+          :value="displayValue ?? String(param.value)"
           :options="(param.options ?? []).map((option) => ({ label: option, value: option }))"
           class="select"
           @update:value="(v: string | null) => setValue(v ?? (param.options?.[0] ?? ''))"
         />
+      </div>
+
+      <div v-if="$slots.action" class="card-action">
+        <slot name="action" />
       </div>
     </div>
   </article>
@@ -202,5 +212,11 @@ const unitOptions = computed(() =>
 .unit-select {
   width: 76px;
   flex: 0 0 76px;
+}
+
+/* Optional card-level action (e.g. the VTEC "apply recommendations" button);
+   sits next to the editor inside the card body row. */
+.card-action {
+  flex: 0 0 auto;
 }
 </style>
