@@ -1,6 +1,6 @@
 {
   "name": "engine-sim-gui",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Engine Sim GUI Generator",
   "private": true,
   "scripts": {
