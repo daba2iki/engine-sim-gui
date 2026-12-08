@@ -369,7 +369,6 @@ const PRESETS: Array<{ name: string; redline: number; values: Record<string, num
     name: '高回転',
     redline: 9000,
     values: {
-      rev_limit: 9500,
       runner_length: 12,
       intake_lobe_duration: 250,
       exhaust_lobe_duration: 250,
@@ -382,7 +381,6 @@ const PRESETS: Array<{ name: string; redline: number; values: Record<string, num
     name: '低回転',
     redline: 6200,
     values: {
-      rev_limit: 6700,
       runner_length: 24,
       plenum_volume: 3,
       intake_lobe_duration: 210,
@@ -396,7 +394,6 @@ const PRESETS: Array<{ name: string; redline: number; values: Record<string, num
     name: '街乗り',
     redline: 7000,
     values: {
-      rev_limit: 7500,
       runner_length: 16,
       intake_lobe_duration: 224,
       exhaust_lobe_duration: 228,
