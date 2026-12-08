@@ -17,7 +17,6 @@
   --mr-btn-text: #1A1A1A;
   --close-hover: #E81123;
   --focus-ring: rgba(255, 200, 30, 0.20);
-  --radius: 8px;
   --radius-pill: 999px;
 }
 
@@ -102,7 +101,7 @@ html, body, #app {
   border: 0;
   background: transparent;
   color: var(--text-primary);
-  border-radius: var(--radius);
+  border-radius: var(--radius-pill);
   cursor: pointer;
   font-size: 14px;
   line-height: 1;
@@ -144,7 +143,7 @@ html, body, #app {
 
 .sidebar-item {
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-pill);
   cursor: pointer;
   color: var(--text-primary);
   margin-bottom: 2px;
@@ -187,7 +186,7 @@ html, body, #app {
   height: 18px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
@@ -211,7 +210,7 @@ html, body, #app {
   margin-top: 8px;
   padding: 6px 8px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-pill);
   background: var(--btn-bg);
   color: var(--selected-text);
   font-size: 12px;
@@ -269,7 +268,7 @@ html, body, #app {
   background: var(--card-bg);
   border: 1px solid var(--border);
   border-left: 3px solid transparent;
-  border-radius: var(--radius);
+  border-radius: var(--radius-pill);
   transition: border-color 150ms ease, background 150ms ease;
   animation: card-in 150ms ease-out both;
 }
@@ -503,11 +502,11 @@ html, body, #app {
 
 .n-select .n-base-selection,
 .n-select .n-base-selection__border {
-  border-radius: var(--radius);
+  border-radius: var(--radius-pill);
 }
 
 .n-base-select-menu {
-  border-radius: var(--radius);
+  border-radius: var(--radius-pill);
 }
 
 /* VTEC reveal: temporary highlight on the cards that appeared when VTEC was

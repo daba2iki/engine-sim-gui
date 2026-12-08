@@ -23,7 +23,7 @@ function buildOverrides(p: typeof palette | typeof darkPalette): GlobalThemeOver
       primaryColorSuppl: p.accentHover
     },
     Button: {
-      borderRadius: '8px',
+      borderRadius: '999px',
       colorPrimary: p.accentText,
       colorPrimaryHover: p.accentText,
       colorPrimaryPressed: p.accentText,
@@ -32,13 +32,13 @@ function buildOverrides(p: typeof palette | typeof darkPalette): GlobalThemeOver
       colorFocus: p.accent
     },
     Input: {
-      borderRadius: '8px',
+      borderRadius: '999px',
       borderFocus: p.accent,
       boxShadowFocus: `0 0 0 2px ${p.focusRing}`,
       colorFocus: p.selectedBg
     },
     InputNumber: {
-      borderRadius: '8px'
+      borderRadius: '999px'
     },
     Switch: {
       railColorActive: p.accent,
@@ -56,14 +56,14 @@ function buildOverrides(p: typeof palette | typeof darkPalette): GlobalThemeOver
       handleColorPressed: p.accentActive
     },
     Select: {
-      borderRadius: '8px',
+      borderRadius: '999px',
       borderHover: p.accent,
       borderActive: p.accent,
       boxShadowFocus: `0 0 0 2px ${p.focusRing}`
     },
-    // Popconfirm inherits the Popover theme; keep the corners on-manual (8px).
+    // Popconfirm inherits the Popover theme; pill corners like everything else.
     Popover: {
-      borderRadius: '8px'
+      borderRadius: '999px'
     }
   }
 }
@@ -476,7 +476,7 @@ function syncFiringOrder() {
   const layoutParam = params.value.find((x) => x.key === 'layout')
   const cylinders = Number(cylParam?.value)
   const layout = String(layoutParam?.value ?? '直列')
-  if (!Number.isInteger(cylinders) || cylinders < 1 || cylinders > 24) return
+  if (!Number.isInteger(cylinders) || cylinders < 1 || cylinders > 64) return
   if (layout === 'ロータリー') return // rotary ignores the firing order
 
   const parts = String(orderParam.value ?? '')
