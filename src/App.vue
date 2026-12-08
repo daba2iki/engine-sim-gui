@@ -7,8 +7,9 @@ import Sidebar from './components/Sidebar.vue'
 import ParameterCard from './components/ParameterCard.vue'
 import type { EngineDoc, Param } from './types'
 import { palette, darkPalette, type ThemeMode } from './theme'
-import { generateMr, defaultFiringOrder } from './mr/generator'
+import { generateMr, defaultFiringOrder, MrError } from './mr/generator'
 import { convert } from './units/catalog'
+import { t, paramSearchText } from './i18n'
 // Bundled copy of the sample document: installed apps that cannot locate the
 // project root still get the full parameter set instead of a stub.
 import bundledSample from '../sample/sample.json'
@@ -61,9 +62,9 @@ function buildOverrides(p: typeof palette | typeof darkPalette): GlobalThemeOver
       borderActive: p.accent,
       boxShadowFocus: `0 0 0 2px ${p.focusRing}`
     },
-    // Popconfirm inherits the Popover theme; pill corners like everything else.
+    // Popconfirm window uses 8px corners; its trigger and inner buttons stay pill.
     Popover: {
-      borderRadius: '999px'
+      borderRadius: '8px'
     }
   }
 }
@@ -126,7 +127,7 @@ const search = ref('')
 const selectedCategory = ref('all')
 const files = ref<string[]>([])
 const currentFile = ref<string | null>(null)
-const status = ref('サンプルを読み込みます…')
+const status = ref(t('status.loadingSample'))
 const dirty = ref(false)
 
 function markDirty() {
@@ -248,7 +249,7 @@ async function flashVtecCards() {
 watch(vtecEnabled, async (on, wasOn) => {
   if (!on || wasOn || vtecWatchMuted) return
   fillVtecRecommendations()
-  status.value = 'VTECを有効化しました。推奨設定を自動入力しました。'
+  status.value = t('status.vtecOn')
   await flashVtecCards()
 })
 
@@ -257,7 +258,7 @@ watch(vtecEnabled, async (on, wasOn) => {
 async function applyVtecRecommendations() {
   fillVtecRecommendations()
   markDirty()
-  status.value = 'VTECの推奨設定を反映しました。'
+  status.value = t('status.vtecApplied')
   await flashVtecCards()
 }
 
@@ -274,7 +275,7 @@ const oddBoxerBlock = computed(() => {
   if (!isBoxer) return null
   const n = Number(cyl.value)
   if (!Number.isInteger(n) || n % 2 === 0) return null
-  return `水平対向は奇数気筒（${n}気筒）には対応できません。偶数気筒にしてください。`
+  return t('error.oddBoxer', { n })
 })
 
 /** Engine family driving which parameters are shown: the rotary layout hides
@@ -288,11 +289,8 @@ const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
   return params.value.filter((p) => {
     const matchesCategory = selectedCategory.value === 'すべて' || (p.category || 'その他') === selectedCategory.value
-    const matchesSearch =
-      !q ||
-      p.key.toLowerCase().includes(q) ||
-      p.label.toLowerCase().includes(q) ||
-      (p.description || '').toLowerCase().includes(q)
+    // Search matches the key and every locale's label/description.
+    const matchesSearch = !q || paramSearchText(p).includes(q)
     // Hide VTEC detail knobs while VTEC is off (the enable switch stays).
     const hiddenByVtec =
       !vtecEnabled.value && p.key.startsWith('vtec_') && p.key !== 'vtec_enabled'
@@ -338,7 +336,7 @@ async function loadFile(file: string) {
     const raw = await invoke<string>('read_json', { path: file })
     setParams(normalizeDoc(JSON.parse(raw)))
     dirty.value = false
-    status.value = `${file} を読み込みました`
+    status.value = t('status.loaded', { file })
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)
     console.warn('Tauri load failed, trying browser fallback', message)
@@ -346,15 +344,15 @@ async function loadFile(file: string) {
       const res = await fetch(file)
       setParams(normalizeDoc(await res.json()))
       dirty.value = false
-      status.value = `${file} を読み込みました (fallback)`
+      status.value = t('status.loadedFallback', { file })
     } catch (fallbackError) {
       // The file is gone or unreadable (deleted / renamed outside the app):
       // drop it from the sidebar and fall back to what is left.
       files.value = files.value.filter((f) => f !== file)
-      status.value = `${file} を読み込めませんでした: ${message}`
+      status.value = t('status.loadFailed', { file, error: message })
       if (files.value.length > 0 && currentFile.value === file) {
         await loadFile(files.value[0])
-        status.value = `${file} を読み込めませんでした: ${message}`
+        status.value = t('status.loadFailed', { file, error: message })
       } else if (files.value.length === 0) {
         setParams(fallbackDoc)
         currentFile.value = null
@@ -450,7 +448,7 @@ function applyPreset(name: string) {
   if (presetParam) presetParam.value = name
   appliedPreset.value = name
   markDirty()
-  status.value = `「${name}」プリセットを適用しました。`
+  status.value = t('status.presetApplied', { name })
 }
 
 /** Parameter value handler. The `preset` select acts as a button: apply the
@@ -498,7 +496,7 @@ function syncFiringOrder() {
 /** Remove a file from the sidebar list (the file on disk is kept). */
 function removeFile(file: string) {
   files.value = files.value.filter((f) => f !== file)
-  status.value = 'ファイルをリストから削除しました(ディスク上のファイルは残ります)'
+  status.value = t('status.fileRemoved')
 }
 
 function createNew() {
@@ -507,19 +505,19 @@ function createNew() {
   appliedPreset.value = '標準'
   currentFile.value = null
   dirty.value = false
-  status.value = '新規ファイルを作成しました。保存時に名前を指定してください。'
+  status.value = t('status.newFile')
 }
 
 async function pickSavePath(defaultName: string): Promise<string | null> {
   try {
     const { save } = await import('@tauri-apps/plugin-dialog')
     return await save({
-      title: '保存先を選択',
+      title: t('dialog.saveTitle'),
       defaultPath: `sample/${defaultName}`,
-      filters: [{ name: 'JSONファイル', extensions: ['json'] }]
+      filters: [{ name: t('dialog.jsonFilter'), extensions: ['json'] }]
     })
   } catch (e) {
-    status.value = `保存先の選択に失敗しました: ${e instanceof Error ? e.message : String(e)}`
+    status.value = t('status.savePickFailed', { error: e instanceof Error ? e.message : String(e) })
     return null
   }
 }
@@ -537,12 +535,12 @@ async function writeDoc(target: string) {
     await invoke('write_json', { path: target, content: payload })
     currentFile.value = target
     dirty.value = false
-    status.value = `${target} に保存しました`
+    status.value = t('status.saved', { target })
     // Refresh the sidebar list so saves outside sample/ (or new files) show up.
     await listFiles()
     if (!files.value.includes(target)) files.value.push(target)
   } catch (e) {
-    status.value = `保存に失敗しました: ${e instanceof Error ? e.message : String(e)}`
+    status.value = t('status.saveFailed', { error: e instanceof Error ? e.message : String(e) })
   }
 }
 
@@ -568,7 +566,7 @@ function reset() {
   })
   appliedPreset.value = '標準'
   markDirty()
-  status.value = 'デフォルト値に戻しました'
+  status.value = t('status.reset')
 }
 
 /** Switch a parameter to another unit, converting value and default in place. */
@@ -584,8 +582,8 @@ async function openDialog() {
   try {
     const { open } = await import('@tauri-apps/plugin-dialog')
     const selected = await open({
-      title: 'エンジン設定ファイルを開く',
-      filters: [{ name: 'JSONファイル', extensions: ['json'] }],
+      title: t('dialog.openTitle'),
+      filters: [{ name: t('dialog.jsonFilter'), extensions: ['json'] }],
       multiple: true
     })
     if (!selected) return
@@ -595,7 +593,7 @@ async function openDialog() {
     }
     await loadFile(list[0])
   } catch (e) {
-    status.value = `ファイルの選択に失敗しました: ${e instanceof Error ? e.message : String(e)}`
+    status.value = t('status.openFailed', { error: e instanceof Error ? e.message : String(e) })
   }
 }
 
@@ -615,9 +613,12 @@ async function generateMrFile() {
     const dir = idx === -1 ? 'sample' : base.slice(0, idx)
     const target = `${dir}/${sanitizeName(engineName())}.mr`
     await invoke('write_json', { path: target, content: mr })
-    status.value = `${target} を生成しました`
+    status.value = t('status.mrGenerated', { target })
   } catch (e) {
-    status.value = `.mr の生成に失敗しました: ${e instanceof Error ? e.message : String(e)}`
+    // MrError carries an i18n code; anything else shows its raw message.
+    const message =
+      e instanceof MrError ? t(e.code, e.params) : e instanceof Error ? e.message : String(e)
+    status.value = t('status.mrFailed', { error: message })
   } finally {
     const elapsed = Date.now() - started
     if (elapsed < 600) await new Promise((resolve) => setTimeout(resolve, 600 - elapsed))
@@ -710,11 +711,11 @@ onMounted(async () => {
             @update:unit="(u: string) => changeUnit(p, u)"
           >
             <template v-if="p.key === 'vtec_enabled' && vtecEnabled" #action>
-              <NButton size="small" @click="applyVtecRecommendations">推奨設定を反映</NButton>
+              <NButton size="small" @click="applyVtecRecommendations">{{ t('vtec.apply') }}</NButton>
             </template>
           </ParameterCard>
           <div v-if="filtered.length === 0" class="empty-state">
-            表示できる項目がありません。検索条件やカテゴリを確認してください。
+            {{ t('empty.state') }}
           </div>
         </main>
       </div>
@@ -722,19 +723,19 @@ onMounted(async () => {
       <footer class="actionbar">
         <div class="actionbar-left">
           <span class="status-text">{{ status }}</span>
-          <span class="status-text">変更件数: {{ changedCount }}</span>
+          <span class="status-text">{{ t('status.changedCount', { count: changedCount }) }}</span>
         </div>
         <div class="actions">
           <span v-if="oddBoxerBlock" class="block-reason">{{ oddBoxerBlock }}</span>
           <NPopconfirm
-            positive-text="リセット"
-            negative-text="キャンセル"
+            :positive-text="t('action.reset')"
+            :negative-text="t('action.cancel')"
             @positive-click="reset"
           >
             <template #trigger>
-              <NButton class="pill danger-hover">リセット</NButton>
+              <NButton class="pill danger-hover">{{ t('action.reset') }}</NButton>
             </template>
-            変更を破棄してすべての値をデフォルトに戻しますか?
+            {{ t('reset.confirm') }}
           </NPopconfirm>
           <NButton
             class="mr-button"
@@ -743,10 +744,10 @@ onMounted(async () => {
             :title="oddBoxerBlock || undefined"
             @click="generateMrFile"
           >
-            {{ generating ? '生成中…' : '.mr 生成' }}
+            {{ generating ? t('action.generating') : t('action.generate') }}
           </NButton>
-          <NButton class="pill" @click="saveAs">名前を付けて保存</NButton>
-          <NButton type="primary" class="pill" @click="save">保存</NButton>
+          <NButton class="pill" @click="saveAs">{{ t('action.saveAs') }}</NButton>
+          <NButton type="primary" class="pill" @click="save">{{ t('action.save') }}</NButton>
         </div>
       </footer>
     </div>

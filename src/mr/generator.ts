@@ -12,10 +12,26 @@
 import type { EngineDoc, Param } from '../types'
 import { convert } from '../units/catalog'
 
+/**
+ * Generator error carrying a stable i18n code (see src/i18n/ja.ts `err.*`
+ * keys) plus optional interpolation params. The GUI translates the code;
+ * `message` stays the code so logs/tests can assert on it directly.
+ */
+export class MrError extends Error {
+  readonly code: string
+  readonly params?: Record<string, string | number>
+  constructor(code: string, params?: Record<string, string | number>) {
+    super(code)
+    this.name = 'MrError'
+    this.code = code
+    this.params = params
+  }
+}
+
 /** Python `f"{n:g}"` — 6 significant digits, no trailing zeros. */
 function fmtG(n: number): string {
   if (typeof n !== 'number' || Number.isNaN(n)) {
-    throw new Error('数値として不正な値です。')
+    throw new MrError('err.invalidNumber')
   }
   if (n === 0) return '0'
   return String(Number(n.toPrecision(6)))
@@ -34,7 +50,7 @@ function range(start: number, end: number, step = 1): number[] {
 
 function indexOfFrom(haystack: string, needle: string, from: number): number {
   const i = haystack.indexOf(needle, from)
-  if (i === -1) throw new Error('内部エラー: スクリプトの構造が想定と違います。')
+  if (i === -1) throw new MrError('err.internalStructure')
   return i
 }
 
@@ -79,7 +95,7 @@ export function makeRotaryScript(
   settings: Record<string, string> = {}
 ): string {
   if (!(rotors >= 1 && rotors <= 12)) {
-    throw new Error('ローター数は1〜12で指定してください。')
+    throw new MrError('err.rotorCount')
   }
   let s = `import "engine_sim.mr"
 units units()
@@ -180,7 +196,7 @@ main()
     if (!(key in settings)) continue
     const text = String(settings[key] ?? '').trim()
     const n = Number(text)
-    if (!text || Number.isNaN(n)) throw new Error(`${key} の値を入力してください。`)
+    if (!text || Number.isNaN(n)) throw new MrError('err.invalidValue', { key })
     s = s.replace(new RegExp(`${key}: \\d+`), `${key}: ${Math.round(n)}`)
   }
   // Fuel name override, only emitted when the document provides a non-empty one.
@@ -221,18 +237,18 @@ export function makeScript(input: MrScriptInput): string {
     .filter((x) => x)
     .map((x) => Number(x))
   if (cylinders < 1 || cylinders > 64) {
-    throw new Error('気筒数は1〜64で指定してください。')
+    throw new MrError('err.cylinderCount')
   }
   if (layout === '水平対向' && cylinders % 2) {
     // Odd counts cannot split into opposing pairs (e.g. 5 → 3+2 leaves one
     // cylinder unpaired), so the boxer geometry would be meaningless.
-    throw new Error('水平対向レイアウトは偶数気筒のみ対応しています。')
+    throw new MrError('err.boxerEven')
   }
   if (
     JSON.stringify(order.slice().sort((a, b) => a - b)) !==
     JSON.stringify(range(0, cylinders))
   ) {
-    throw new Error(`点火順序は 0〜${cylinders - 1} を各1回入力してください。`)
+    throw new MrError('err.firingOrder', { max: cylinders - 1 })
   }
 
   let banks: number
@@ -262,14 +278,14 @@ export function makeScript(input: MrScriptInput): string {
   } else {
     banks = layout === 'W型' ? 3 : Math.trunc(Number(settings['bank_count'] ?? 2))
     if (!(banks >= 2 && banks <= Math.min(8, cylinders))) {
-      throw new Error('バンク数は2〜8の範囲で、気筒数以下にしてください。')
+      throw new MrError('err.bankCount')
     }
     bankCyls = range(0, banks).map((bi) => range(bi, cylinders, banks))
     const spread = input.bankAngle / 2
     angles = range(0, banks).map((bi) => -spread + (2 * spread * bi) / (banks - 1))
   }
   if (bankCyls.some((b) => b.length === 0)) {
-    throw new Error('すべてのバンクに1気筒以上必要です。')
+    throw new MrError('err.bankCylinders')
   }
 
   const bankOf: Record<number, number> = {}
@@ -285,9 +301,7 @@ export function makeScript(input: MrScriptInput): string {
     firingAngles.length &&
     (firingAngles.length !== cylinders || firingAngles.some((a) => a < 0 || a >= 720))
   ) {
-    throw new Error(
-      `点火角は点火順に${cylinders}個、0以上720未満で入力してください。空欄なら等間隔です。`
-    )
+    throw new MrError('err.firingAngles', { count: cylinders })
   }
   if (!firingAngles.length) {
     firingAngles = range(0, cylinders).map((pos) => pos * gap)
@@ -463,7 +477,7 @@ private node builder_camshaft {
     const rawFlip = String(settings[`bank${bi}_flip`] ?? '').trim().toLowerCase()
     const flipDisplay = rawFlip === '自動' || rawFlip === '' ? defaultFlip : rawFlip
     if (flipDisplay !== 'true' && flipDisplay !== 'false') {
-      throw new Error('バンク表示反転は true / false を指定してください。')
+      throw new MrError('err.flipDisplay')
     }
     const flowAttenuation = fmtG(Number(settings['flow_attenuation'] ?? '1'))
     for (let localI = 0; localI < group.length; localI++) {
@@ -477,7 +491,7 @@ private node builder_camshaft {
           .filter((x) => x)
           .map((x) => Number(x))
         if (lengths.length !== cylinders || lengths.some((x) => x <= 0)) {
-          throw new Error(`排気一次管長は各気筒分の正の値を${cylinders}個入力してください。`)
+          throw new MrError('err.primaryLengths', { count: cylinders })
         }
         primary = `${fmtG(lengths[c])} * units.mm`
       } else {
@@ -565,9 +579,9 @@ function applyVtec(
   const val = (key: string, defaultV: number): number => {
     if (key in values && values[key] !== undefined && values[key] !== null) {
       const t = String(values[key]).trim()
-      if (!t) throw new Error(`${key} の値を入力してください。`)
+      if (!t) throw new MrError('err.invalidValue', { key })
       const n = Number(t)
-      if (Number.isNaN(n)) throw new Error(`${key} の値を入力してください。`)
+      if (Number.isNaN(n)) throw new MrError('err.invalidValue', { key })
       return n
     }
     return defaultV
@@ -623,7 +637,7 @@ function applyVtec(
     )
     const marker = `    _intake_cam_${bi}\n`
     const markerIdx = out.indexOf(marker)
-    if (markerIdx === -1) throw new Error('内部エラー: スクリプトの構造が想定と違います。')
+    if (markerIdx === -1) throw new MrError('err.internalStructure')
     const start = markerIdx + marker.length
     const boundary =
       bi + 1 < bankCyls.length
@@ -656,9 +670,9 @@ function applySettings(script: string, values: Record<string, string>): string {
 
   const number = (key: string, defaultV: number | string): string => {
     const text = key in values ? String(values[key] ?? '').trim() : String(defaultV)
-    if (!text) throw new Error(`${key} の値を入力してください。`)
+    if (!text) throw new MrError('err.invalidValue', { key })
     const n = Number(text)
-    if (Number.isNaN(n)) throw new Error(`${key} の値を入力してください。`)
+    if (Number.isNaN(n)) throw new MrError('err.invalidValue', { key })
     if (
       key === 'simulation_frequency' ||
       key === 'intake_lobe_steps' ||
@@ -673,14 +687,14 @@ function applySettings(script: string, values: Record<string, string>): string {
 
   const pair = (key: string, defaultV: string): string[] => {
     const text = key in values ? String(values[key] ?? '').trim() : defaultV
-    if (!text) throw new Error(`${key} の値を入力してください。`)
+    if (!text) throw new MrError('err.invalidValue', { key })
     const parts = text.split(',').map((x) => x.trim())
     if (parts.length !== 2) {
-      throw new Error(`${key} は幅,高さの2つの値を指定してください。`)
+      throw new MrError('err.pairValue', { key })
     }
     return parts.map((part) => {
       const n = Number(part)
-      if (Number.isNaN(n)) throw new Error(`${key} は幅,高さの2つの値を指定してください。`)
+      if (Number.isNaN(n)) throw new MrError('err.pairValue', { key })
       return fmtG(n)
     })
   }
@@ -753,7 +767,6 @@ function applySettings(script: string, values: Record<string, string>): string {
     intakeLobeDuration: number('intake_lobe_duration', 234),
     intakeLobeGamma: number('intake_lobe_gamma', 1.1),
     intakeLobeSteps: number('intake_lobe_steps', 512),
-    revLimit: number('rev_limit', 8000),
     limiterDuration: number('limiter_duration', 0.1),
     vehicleMass: number('vehicle_mass', 1500),
     dragCoefficient: number('drag_coefficient', 0.3),
@@ -835,7 +848,6 @@ function applySettings(script: string, values: Record<string, string>): string {
     ['intake_lobe_duration', 'duration_at_50_thou: [^,\\n]+', `duration_at_50_thou: ${v.intakeLobeDuration} * units.deg`],
     ['intake_lobe_gamma', '(?<![A-Za-z_])gamma: [^,\\n]+', `gamma: ${v.intakeLobeGamma}`],
     ['intake_lobe_steps', 'steps: [^,\\n)]+', `steps: ${v.intakeLobeSteps}`],
-    ['rev_limit', 'rev_limit: [^,\\n]+', `rev_limit: ${v.revLimit} * units.rpm`],
     ['limiter_duration', 'limiter_duration: [^,\\n)]+', `limiter_duration: ${v.limiterDuration}`],
     ['vehicle_mass', '(vehicle\\(\\s*mass: )[^,\\n]+', (m) => `${m.slice(0, m.lastIndexOf('mass: '))}mass: ${v.vehicleMass} * units.kg`],
     ['drag_coefficient', 'drag_coefficient: [^,\\n]+', `drag_coefficient: ${v.dragCoefficient}`],
@@ -925,10 +937,10 @@ function applySettings(script: string, values: Record<string, string>): string {
       .map((x) => {
         const t = x.trim()
         const n = Number(t)
-        if (!t || Number.isNaN(n)) throw new Error(`${curve} は10個の値を入力してください。`)
+        if (!t || Number.isNaN(n)) throw new MrError('err.tenValues', { curve })
         return n
       })
-    if (samples.length !== 10) throw new Error(`${curve} は10個の値を入力してください。`)
+    if (samples.length !== 10) throw new MrError('err.tenValues', { curve })
     const start = indexOfFrom(out, `function ${curve}(`, 0)
     const end = indexOfFrom(
       out,
@@ -945,11 +957,11 @@ function applySettings(script: string, values: Record<string, string>): string {
     const dims = val('cross_sectional_area')
       .split(',')
       .map((x) => x.trim())
-    if (dims.length !== 2) throw new Error('前面投影面積は幅,高さの2つの値を指定してください。')
+    if (dims.length !== 2) throw new MrError('err.frontalArea')
     const d0 = Number(dims[0])
     const d1 = Number(dims[1])
     if (Number.isNaN(d0) || Number.isNaN(d1)) {
-      throw new Error('前面投影面積は幅,高さの2つの値を指定してください。')
+      throw new MrError('err.frontalArea')
     }
     out = out.replace(
       /cross_sectional_area: [^\n]+/,
@@ -964,7 +976,7 @@ function applySettings(script: string, values: Record<string, string>): string {
       .filter((x) => x)
       .map((x) => Number(x))
     if (!gears.length || gears.some((g) => Number.isNaN(g) || g <= 0)) {
-      throw new Error('ギア比は1つ以上の正の値を指定してください。')
+      throw new MrError('err.gearRatios')
     }
     const gearChain = gears.map((g) => `            .add_gear(${fmtG(g)})`).join('\n')
     const start = indexOfFrom(out, '        transmission: transmission(', 0)
@@ -977,11 +989,11 @@ function applySettings(script: string, values: Record<string, string>): string {
     const pairs: Array<[number, number]> = []
     for (const part of val('timing_curve').split(',')) {
       const idx = part.indexOf(':')
-      if (idx === -1) throw new Error('タイミングカーブは 回転数:進角 の組をカンマ区切りで指定してください。')
+      if (idx === -1) throw new MrError('err.timingCurve')
       const rpm = Number(part.slice(0, idx).trim())
       const deg = Number(part.slice(idx + 1).trim())
       if (Number.isNaN(rpm) || Number.isNaN(deg)) {
-        throw new Error('タイミングカーブは 回転数:進角 の組をカンマ区切りで指定してください。')
+        throw new MrError('err.timingCurve')
       }
       pairs.push([rpm, deg])
     }

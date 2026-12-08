@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { NSwitch, NSlider, NInput, NInputNumber, NSelect } from 'naive-ui'
 import type { Param } from '../types'
 import { switchableUnits } from '../units/catalog'
+import { paramLabel, paramDescription, optionLabel } from '../i18n'
 
 const props = defineProps<{
   param: Param
@@ -124,17 +125,27 @@ function setNumber(value: number) {
 // Unit picker options: only when the parameter's unit belongs to a dimension
 // with alternatives (dimensionless / compound units get a plain label).
 const unitOptions = computed(() =>
-  switchableUnits(props.param.unit).map((u) => ({ label: u, value: u }))
+  switchableUnits(props.param.unit).map((u) => ({ label: optionLabel(u), value: u }))
 )
+
+// Select options, translated for display. A displayValue that is not one of
+// the stored options (e.g. the preset card's 「カスタム」) is appended as a
+// display-only option so it renders translated instead of raw.
+const selectOptions = computed(() => {
+  const opts = (props.param.options ?? []).map((option) => ({ label: optionLabel(option), value: option }))
+  const dv = props.displayValue
+  if (dv && !opts.some((o) => o.value === dv)) opts.push({ label: optionLabel(dv), value: dv })
+  return opts
+})
 </script>
 
 <template>
   <article :id="'param-' + param.key" class="card" :class="{ modified: changed }">
     <div class="card-header">
       <div class="card-meta">
-        <div class="card-title">{{ param.label }}</div>
+        <div class="card-title">{{ paramLabel(param) }}</div>
         <div class="card-key">{{ param.key }}</div>
-        <div v-if="param.description" class="card-description">{{ param.description }}</div>
+        <div v-if="param.description" class="card-description">{{ paramDescription(param) }}</div>
       </div>
     </div>
 
@@ -170,7 +181,7 @@ const unitOptions = computed(() =>
             class="unit-select"
             @update:value="(v: string) => emit('update:unit', v)"
           />
-          <span v-else-if="param.unit" class="unit">{{ param.unit }}</span>
+          <span v-else-if="param.unit" class="unit">{{ optionLabel(param.unit) }}</span>
         </div>
 
         <NInput
@@ -183,7 +194,7 @@ const unitOptions = computed(() =>
         <NSelect
           v-else-if="param.type === 'select'"
           :value="displayValue ?? String(param.value)"
-          :options="(param.options ?? []).map((option) => ({ label: option, value: option }))"
+          :options="selectOptions"
           class="select"
           @update:value="(v: string | null) => setValue(v ?? (param.options?.[0] ?? ''))"
         />

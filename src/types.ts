@@ -13,6 +13,11 @@ export interface Param {
   /** Unit the value/default are stored in for .mr generation (set on load). */
   baseUnit?: string | null
   description?: string
+  /** Optional translations (schema-provided; JA is the fallback). */
+  label_en?: string
+  label_zh?: string
+  description_en?: string
+  description_zh?: string
   category?: string
   options?: string[] | null
   /** Engine families this parameter belongs to; omitted (or null) = both.

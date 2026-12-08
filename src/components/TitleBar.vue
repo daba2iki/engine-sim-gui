@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { NInput } from 'naive-ui'
+import { NInput, NSelect } from 'naive-ui'
 import { computed, onMounted, ref } from 'vue'
 import type { ThemeMode } from '../theme'
+import { locale, LOCALES, t, type Locale } from '../i18n'
 
 const props = defineProps<{
   search: string
@@ -19,10 +20,12 @@ const isMaximized = ref(false)
 /** Cycle OS-follow → light → dark → OS-follow. Icon shows the *current* mode. */
 const themeCycle: Record<ThemeMode, ThemeMode> = { os: 'light', light: 'dark', dark: 'os' }
 const themeTitle = computed(() => {
-  if (props.themeMode === 'os') return 'テーマ: 自動 (OS追従) — クリックでライト'
-  if (props.themeMode === 'light') return 'テーマ: ライト — クリックでダーク'
-  return 'テーマ: ダーク — クリックで自動 (OS追従)'
+  if (props.themeMode === 'os') return t('theme.os')
+  if (props.themeMode === 'light') return t('theme.light')
+  return t('theme.dark')
 })
+
+const langOptions = LOCALES.map((l) => ({ label: l.label, value: l.id }))
 
 function cycleTheme() {
   emit('update:themeMode', themeCycle[props.themeMode])
@@ -71,18 +74,25 @@ onMounted(refreshMaxState)
         <circle cx="16.4" cy="18.6" r="2.9" stroke="#B38600" stroke-width="1.4" />
       </svg>
       <span class="titlebar-name">{{ props.title || 'Engine Sim GUI Generator' }}</span>
-      <span v-if="props.dirty" class="dirty-dot" title="未保存の変更があります">●</span>
+      <span v-if="props.dirty" class="dirty-dot" :title="t('dirty.title')">●</span>
     </div>
     <div class="titlebar-center">
       <n-input
         :value="props.search"
-        placeholder="キー名 / 説明で検索"
+        :placeholder="t('search.placeholder')"
         clearable
         class="search-input"
         @update:value="emit('update:search', $event)"
       />
     </div>
     <div class="titlebar-right" data-tauri-drag-region>
+      <n-select
+        :value="locale"
+        :options="langOptions"
+        size="tiny"
+        class="lang-select"
+        @update:value="(v: Locale) => (locale = v)"
+      />
       <button class="win-btn theme-btn" type="button" :title="themeTitle" @click="cycleTheme">
         <!-- OS follow: monitor -->
         <svg v-if="props.themeMode === 'os'" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -112,7 +122,7 @@ onMounted(refreshMaxState)
           />
         </svg>
       </button>
-      <button class="win-btn" type="button" title="最小化" @click="windowAction('minimize')">
+      <button class="win-btn" type="button" :title="t('win.minimize')" @click="windowAction('minimize')">
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
           <line x1="1" y1="6" x2="11" y2="6" stroke="currentColor" stroke-width="1" />
         </svg>
@@ -120,7 +130,7 @@ onMounted(refreshMaxState)
       <button
         class="win-btn"
         type="button"
-        :title="isMaximized ? '元に戻す' : '最大化'"
+        :title="isMaximized ? t('win.restore') : t('win.maximize')"
         @click="windowAction('maximize')"
       >
         <svg v-if="!isMaximized" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
@@ -131,7 +141,7 @@ onMounted(refreshMaxState)
           <path d="M1.5 4.5v6h6" stroke="currentColor" stroke-width="1" />
         </svg>
       </button>
-      <button class="win-btn close" type="button" title="閉じる" @click="windowAction('close')">
+      <button class="win-btn close" type="button" :title="t('win.close')" @click="windowAction('close')">
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
           <line x1="1.5" y1="1.5" x2="10.5" y2="10.5" stroke="currentColor" stroke-width="1" />
           <line x1="10.5" y1="1.5" x2="1.5" y2="10.5" stroke="currentColor" stroke-width="1" />
@@ -149,6 +159,21 @@ onMounted(refreshMaxState)
 
 .theme-btn {
   color: var(--selected-text);
+}
+
+/* Language switcher: compact list next to the theme toggle. */
+.lang-select {
+  width: 92px;
+  flex: 0 0 92px;
+}
+
+.lang-select :deep(.n-base-selection) {
+  background: transparent;
+  border-radius: var(--radius-pill);
+}
+
+.lang-select :deep(.n-base-selection:hover) {
+  background: var(--hover-bg);
 }
 
 .titlebar-name {

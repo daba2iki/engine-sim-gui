@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { categoryLabel, t } from '../i18n'
+
 defineProps<{
   files: string[]
   currentFile: string | null
@@ -22,7 +24,7 @@ function baseName(file: string) {
 <template>
   <aside class="sidebar">
     <section class="sidebar-section">
-      <div class="sidebar-title">ファイル</div>
+      <div class="sidebar-title">{{ t('sidebar.files') }}</div>
       <div
         v-for="file in files"
         :key="file"
@@ -34,7 +36,7 @@ function baseName(file: string) {
         <button
           type="button"
           class="file-remove"
-          title="リストから削除(ファイルは消えません)"
+          :title="t('sidebar.removeFile')"
           @click.stop="emit('remove-file', file)"
         >
           <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
@@ -43,13 +45,13 @@ function baseName(file: string) {
           </svg>
         </button>
       </div>
-      <div v-if="files.length === 0" class="sidebar-item">ファイルなし</div>
-      <button type="button" class="sidebar-openbtn" @click="emit('new-file')">＋ 新規作成</button>
-      <button type="button" class="sidebar-openbtn" @click="emit('open-dialog')">… ファイルを開く</button>
+      <div v-if="files.length === 0" class="sidebar-item">{{ t('sidebar.noFiles') }}</div>
+      <button type="button" class="sidebar-openbtn" @click="emit('new-file')">{{ t('sidebar.newFile') }}</button>
+      <button type="button" class="sidebar-openbtn" @click="emit('open-dialog')">{{ t('sidebar.openFile') }}</button>
     </section>
 
     <section class="sidebar-section">
-      <div class="sidebar-title">カテゴリ</div>
+      <div class="sidebar-title">{{ t('sidebar.categories') }}</div>
       <div
         v-for="category in categories"
         :key="category"
@@ -57,7 +59,7 @@ function baseName(file: string) {
         :class="{ active: selectedCategory === category }"
         @click="emit('select-category', category)"
       >
-        {{ category }}
+        {{ categoryLabel(category) }}
       </div>
     </section>
   </aside>
