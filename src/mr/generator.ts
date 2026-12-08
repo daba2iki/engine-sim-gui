@@ -109,17 +109,16 @@ private node wires {
         moment_of_inertia: 0.12, position_x: 0, position_y: 0, tdc: 0 * units.deg)
 `
   // Rotor event order: 1–4 follow the bundled 4_rotor.mr reference exactly;
-  // 5+ has no public reference (the sim's wankel source is not published), so
-  // rotors fire in index order with evenly spaced eccentric phases.
+  // 5+ fires in index order with evenly spaced eccentric phases.
   const rotorOrderMap: Record<number, number[]> = { 1: [0], 2: [0, 1], 3: [0, 2, 1], 4: [0, 2, 1, 3] }
   const rotorOrder = rotorOrderMap[rotors] ?? Array.from({ length: rotors }, (_, i) => i)
   const rotorPhase: Record<number, number> = {}
   rotorOrder.forEach((rotor, phase) => {
     rotorPhase[rotor] = phase
   })
+  const journalPhases = Array.from({ length: rotors }, (_, i) => (rotorPhase[i] * 360.0) / rotors)
   for (let i = 0; i < rotors; i++) {
-    const journalPhase = (rotorPhase[i] * 360.0) / rotors
-    s += `    rod_journal rj${i}(angle: ${fmtG(journalPhase)} * units.deg)\n`
+    s += `    rod_journal rj${i}(angle: ${fmtG(journalPhases[i])} * units.deg)\n`
   }
   s += `    c0\n` + Array.from({ length: rotors }, (_, i) => `        .add_rod_journal(rj${i})\n`).join('')
   s += `    engine.add_crankshaft(c0)
@@ -131,12 +130,15 @@ private node wires {
     exhaust_system exhaust0(es_params, audio_volume: 1.0, length: 60 * units.inch,
         impulse_response: ir_lib.minimal_muffling_01)
 `
-  // Crown-gear meshing angles: 1–4 are the values from the bundled 4_rotor.mr
-  // reference. 5+ is an experimental generalization — the rotor orientation
-  // cycle is 120° (3:1 eccentric:rotor ratio), so offsets are spread evenly
-  // across it. Not verifiable against any public source; test in the sim.
-  const rotorAngles =
-    rotors <= 4 ? [60, 0, -30, 30] : Array.from({ length: rotors }, (_, i) => (i * 120) / rotors)
+  // Crown-gear meshing angles: derived from the journal phase via the
+  // 4_rotor.mr reference relationship crown = 60 + journal/3 (mod 120°).
+  // The rotor orientation cycle is 120° (3:1 eccentric:rotor ratio), so the
+  // crown angle wraps modulo 120° and is normalized to (-60°, 60°].
+  // Reproduces the reference [60, 0, -30, 30] for N=4 exactly.
+  const rotorAngles = Array.from({ length: rotors }, (_, i) => {
+    const raw = pyMod(60 + journalPhases[i] / 3, 120)
+    return raw > 60 ? raw - 120 : raw
+  })
   for (let i = 0; i < rotors; i++) {
     s += `    wankel_rotor rotor${i}(mass: rotor_mass, moment_of_inertia: rotor_I, radius: radius,
         crown_gear_radius: 1.5 * stroke, angle: ${rotorAngles[i]} * units.deg,

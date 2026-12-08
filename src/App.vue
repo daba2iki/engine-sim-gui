@@ -32,13 +32,13 @@ function buildOverrides(p: typeof palette | typeof darkPalette): GlobalThemeOver
       colorFocus: p.accent
     },
     Input: {
-      borderRadius: '999px',
+      borderRadius: '8px',
       borderFocus: p.accent,
       boxShadowFocus: `0 0 0 2px ${p.focusRing}`,
       colorFocus: p.selectedBg
     },
     InputNumber: {
-      borderRadius: '999px'
+      borderRadius: '8px'
     },
     Switch: {
       railColorActive: p.accent,
@@ -56,7 +56,7 @@ function buildOverrides(p: typeof palette | typeof darkPalette): GlobalThemeOver
       handleColorPressed: p.accentActive
     },
     Select: {
-      borderRadius: '999px',
+      borderRadius: '8px',
       borderHover: p.accent,
       borderActive: p.accent,
       boxShadowFocus: `0 0 0 2px ${p.focusRing}`

@@ -23,6 +23,7 @@
 /* Dark mode: the accent yellow stays, surfaces flip. Toggled on <html>
    by App.vue's theme watcher (light / dark / OS-follow). */
 html.dark {
+  color-scheme: dark;
   --accent: #FFC81E;
   --accent-hover: #FFD54A;
   --accent-active: #E6B000;
@@ -268,7 +269,7 @@ html, body, #app {
   background: var(--card-bg);
   border: 1px solid var(--border);
   border-left: 3px solid transparent;
-  border-radius: var(--radius-pill);
+  border-radius: 8px;
   transition: border-color 150ms ease, background 150ms ease;
   animation: card-in 150ms ease-out both;
 }
@@ -502,11 +503,11 @@ html, body, #app {
 
 .n-select .n-base-selection,
 .n-select .n-base-selection__border {
-  border-radius: var(--radius-pill);
+  border-radius: 8px;
 }
 
 .n-base-select-menu {
-  border-radius: var(--radius-pill);
+  border-radius: 8px;
 }
 
 /* VTEC reveal: temporary highlight on the cards that appeared when VTEC was

@@ -206,7 +206,7 @@ const unitOptions = computed(() =>
 }
 
 .text-input {
-  border-radius: var(--radius-pill);
+  border-radius: 8px;
 }
 
 .unit-select {
