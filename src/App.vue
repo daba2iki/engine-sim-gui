@@ -9,7 +9,7 @@ import type { EngineDoc, Param } from './types'
 import { palette, darkPalette, type ThemeMode } from './theme'
 import { generateMr, defaultFiringOrder, MrError } from './mr/generator'
 import { convert } from './units/catalog'
-import { t, paramSearchText } from './i18n'
+import { t, paramSearchText, optionLabel } from './i18n'
 // Bundled copy of the sample document: installed apps that cannot locate the
 // project root still get the full parameter set instead of a stub.
 import bundledSample from '../sample/sample.json'
@@ -448,7 +448,7 @@ function applyPreset(name: string) {
   if (presetParam) presetParam.value = name
   appliedPreset.value = name
   markDirty()
-  status.value = t('status.presetApplied', { name })
+  status.value = t('status.presetApplied', { name: optionLabel(name) })
 }
 
 /** Parameter value handler. The `preset` select acts as a button: apply the
