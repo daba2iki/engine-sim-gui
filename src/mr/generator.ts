@@ -137,12 +137,22 @@ private node wires {
     s += `    rod_journal rj${i}(angle: ${fmtG(journalPhases[i])} * units.deg)\n`
   }
   s += `    c0\n` + Array.from({ length: rotors }, (_, i) => `        .add_rod_journal(rj${i})\n`).join('')
+  // Idle stability fix: each rotor fires 3× per cycle, so higher rotor counts
+  // push more air/exhaust through the fixed flow capacities and stall at idle.
+  // Scaling all five named flows by max(1, (N-1)/4) keeps idle stable for
+  // N=1..12 (validated empirically). N<=5 keeps scale 1.0, so the output is
+  // byte-identical to the pre-fix generator.
+  const flowScale = Math.max(1, (rotors - 1) / 4)
+  const flowMain = fmtG(500 * flowScale)
+  const flowIdle = fmtG(0.1 * flowScale)
+  const flowOutlet = fmtG(600 * flowScale)
+  const flowPrimary = fmtG(400 * flowScale)
   s += `    engine.add_crankshaft(c0)
     intake intake(plenum_volume: 3 * units.L, plenum_cross_section_area: 30 * units.cm2,
-        intake_flow_rate: k_carb(500), runner_flow_rate: k_carb(500), runner_length: 10 * units.inch,
-        idle_flow_rate: k_carb(0.1), idle_throttle_plate_position: 0.99, velocity_decay: 0.5)
-    exhaust_system_parameters es_params(outlet_flow_rate: k_carb(600), primary_tube_length: 10 * units.inch,
-        primary_flow_rate: k_carb(400), velocity_decay: 0.8)
+        intake_flow_rate: k_carb(${flowMain}), runner_flow_rate: k_carb(${flowMain}), runner_length: 10 * units.inch,
+        idle_flow_rate: k_carb(${flowIdle}), idle_throttle_plate_position: 0.99, velocity_decay: 0.5)
+    exhaust_system_parameters es_params(outlet_flow_rate: k_carb(${flowOutlet}), primary_tube_length: 10 * units.inch,
+        primary_flow_rate: k_carb(${flowPrimary}), velocity_decay: 0.8)
     exhaust_system exhaust0(es_params, audio_volume: 1.0, length: 60 * units.inch,
         impulse_response: ir_lib.minimal_muffling_01)
 `
