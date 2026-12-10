@@ -2,10 +2,16 @@
 
 [English](README.en.md) | [日本語](README.md) | **简体中文**
 
+![中文界面](docs/screenshots/zh.png)
+
 用于编辑发动机参数并生成 `.mr` 引擎脚本的 Windows GUI 应用，适用于 `ange-yaghi/engine-sim`。
 基于 Tauri 2 / Vue 3 / TypeScript / Naive UI 构建，采用网易云音乐风格的黄色主题与自定义标题栏。
 
 本工具独立于 engine-sim 本体；生成的 `.mr` 文件需在 engine-sim 中加载使用。
+
+## 演示视频
+
+[![Engine sim gui generator Showcase](https://i.ytimg.com/vi/4FT2SaZIRb4/hqdefault.jpg)](https://youtu.be/4FT2SaZIRb4)
 
 ## 主要功能
 
@@ -55,6 +61,17 @@
 - VTEC 凸轮切换、点火角自动布置（等间隔或手动指定）
 - 已验证输出与官方资源（`06_subaru_ej25.mr` 等）结构一致
 - 生成期间按钮显示黄色扫掠动画作为反馈
+
+## 技术栈
+
+| 库 | 许可证 | 用途 |
+| --- | --- | --- |
+| [Vue 3](https://vuejs.org/) | MIT | 前端框架 |
+| [Naive UI](https://www.naiveui.com/) | MIT | UI 组件 |
+| [Tauri 2](https://tauri.app/) | MIT | 桌面应用框架 |
+| [tauri-plugin-dialog](https://tauri.app/) | MIT | 文件对话框 |
+| [TypeScript](https://www.typescriptlang.org/) | Apache-2.0 | 类型化语言 |
+| [Vite](https://vitejs.dev/) | MIT | 构建工具 |
 
 ## 开发
 
@@ -139,3 +156,7 @@ engine-sim-gui/
 4. `%LOCALAPPDATA%\engine-sim-gui\`
 
 写入目标不存在时同样按此顺序，文件保存到项目根目录或 `%LOCALAPPDATA%\engine-sim-gui\`（避免已安装的应用把文件散落到当前目录）。
+
+## 许可证
+
+[MIT](LICENSE) © 2026 daba2iki

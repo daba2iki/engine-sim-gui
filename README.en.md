@@ -2,10 +2,16 @@
 
 [English](README.en.md) | [日本語](README.md) | [简体中文](README.zh.md)
 
+![English UI](docs/screenshots/en.png)
+
 A Windows GUI app for editing engine parameters and generating `.mr` engine scripts for `ange-yaghi/engine-sim`.
 Built with Tauri 2 / Vue 3 / TypeScript / Naive UI, featuring a NetEase-Cloud-style yellow theme and a custom title bar.
 
 This is a standalone tool, independent of engine-sim itself; load the generated `.mr` files in engine-sim to use them.
+
+## Demo video
+
+[![Engine sim gui generator Showcase](https://i.ytimg.com/vi/4FT2SaZIRb4/hqdefault.jpg)](https://youtu.be/4FT2SaZIRb4)
 
 ## Features
 
@@ -55,6 +61,17 @@ Ported from the old Python (Tk) GUI:
 - VTEC cam switching, automatic ignition-angle placement (even spacing or manual)
 - Verified to output the same structure as official assets (`06_subaru_ej25.mr`, etc.)
 - Yellow sweep animation on the button while generating
+
+## Tech stack
+
+| Library | License | Purpose |
+| --- | --- | --- |
+| [Vue 3](https://vuejs.org/) | MIT | Frontend framework |
+| [Naive UI](https://www.naiveui.com/) | MIT | UI components |
+| [Tauri 2](https://tauri.app/) | MIT | Desktop app framework |
+| [tauri-plugin-dialog](https://tauri.app/) | MIT | File dialogs |
+| [TypeScript](https://www.typescriptlang.org/) | Apache-2.0 | Typed language |
+| [Vite](https://vitejs.dev/) | MIT | Build tool |
 
 ## Development
 
@@ -139,3 +156,7 @@ Relative paths such as `sample/sample.json` are resolved in this order:
 4. `%LOCALAPPDATA%\engine-sim-gui\`
 
 When the write target does not exist, the same order applies, and files are saved to the project root or `%LOCALAPPDATA%\engine-sim-gui\` (so an installed app doesn't scatter files into the current directory).
+
+## License
+
+[MIT](LICENSE) © 2026 daba2iki

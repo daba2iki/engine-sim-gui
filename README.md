@@ -2,10 +2,16 @@
 
 [English](README.en.md) | **日本語** | [简体中文](README.zh.md)
 
+![日本語UI](docs/screenshots/ja.png)
+
 `ange-yaghi/engine-sim` 用のエンジンパラメータを編集し、`.mr` エンスクリプトを生成する Windows 向け GUI アプリです。
 Tauri 2 / Vue 3 / TypeScript / Naive UI で実装し、網易雲音楽風の黄色テーマとカスタムタイトルバーを使います。
 
 engine-sim 本体とは独立したツールで、生成した `.mr` ファイルを engine-sim 側で読み込んで使用します。
+
+## デモ動画
+
+[![Engine sim gui generator Showcase](https://i.ytimg.com/vi/4FT2SaZIRb4/hqdefault.jpg)](https://youtu.be/4FT2SaZIRb4)
 
 ## 主な機能
 
@@ -55,6 +61,17 @@ engine-sim 本体とは独立したツールで、生成した `.mr` ファイ�
 - VTEC カム切り替え、点火角の自動配置(等間隔または手動指定)
 - 公式アセット(`06_subaru_ej25.mr` 等)と同じ構造を出力することを確認済み
 - 生成中はボタンに黄色のスイープアニメーションでフィードバック
+
+## 技術スタック
+
+| ライブラリ | ライセンス | 用途 |
+| --- | --- | --- |
+| [Vue 3](https://vuejs.org/) | MIT | フロントエンドフレームワーク |
+| [Naive UI](https://www.naiveui.com/) | MIT | UIコンポーネント |
+| [Tauri 2](https://tauri.app/) | MIT | デスクトップアプリフレームワーク |
+| [tauri-plugin-dialog](https://tauri.app/) | MIT | ファイルダイアログ |
+| [TypeScript](https://www.typescriptlang.org/) | Apache-2.0 | 型付き言語 |
+| [Vite](https://vitejs.dev/) | MIT | ビルドツール |
 
 ## 開発
 
@@ -139,3 +156,7 @@ engine-sim-gui/
 4. `%LOCALAPPDATA%\engine-sim-gui\`
 
 書き込み先が存在しない場合も同じ順序で、プロジェクトルートまたは `%LOCALAPPDATA%\engine-sim-gui\` に保存されます(インストール済みアプリでカレントディレクトリにファイルが散らないように)。
+
+## ライセンス
+
+[MIT](LICENSE) © 2026 daba2iki
